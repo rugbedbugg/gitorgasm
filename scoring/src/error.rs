@@ -16,18 +16,6 @@ pub enum ScoringError {
     /// A ruleset value is outside its supported nonnegative range.
     #[error("invalid ruleset field {0}")]
     InvalidRule(&'static str),
-    /// Requested organization was not loaded.
-    #[error("unknown organization {0:?}")]
-    UnknownOrganization(String),
-    /// Empty organization name.
-    #[error("organization name must not be empty")]
-    InvalidOrganization,
-    /// Requested named preset was not saved for this organization.
-    #[error("unknown scoring preset {0:?}")]
-    UnknownPreset(String),
-    /// Empty preset name.
-    #[error("preset name must not be empty")]
-    InvalidPreset,
     /// The requested period has no positive duration or lies outside supported dates.
     #[error("invalid scoring period")]
     InvalidPeriod,

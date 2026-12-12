@@ -51,15 +51,11 @@ func (r *Runner) PrepareSignalsInput(ctx context.Context, organization string, q
 }
 
 func writeSignals(w io.Writer, organization string, query json.RawMessage, events []models.Contribution, repoNames map[int64]string) error {
-	name, err := json.Marshal(organization)
+	sw, err := beginSignals(w, organization, query)
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, `{"organization":%s,"query":%s,"signals":[`, name, query); err != nil {
-		return err
-	}
-	enc := json.NewEncoder(w)
-	for i, e := range events {
+	for _, e := range events {
 		repo, ok := repoNames[e.RepositoryID]
 		if !ok {
 			return fmt.Errorf("scoring input: event for unknown repository %d", e.RepositoryID)
@@ -70,15 +66,50 @@ func writeSignals(w io.Writer, organization string, query json.RawMessage, event
 		if err != nil {
 			return err
 		}
-		if i > 0 {
-			if _, err := io.WriteString(w, ","); err != nil {
-				return err
-			}
-		}
-		if err := enc.Encode(signal{UserID: e.UserID, UserLogin: e.Login, Type: e.Kind, Repo: repo, EventTimestamp: e.OccurredAt, Metadata: metadata}); err != nil {
+		if err := sw.write(signal{UserID: e.UserID, UserLogin: e.Login, Type: e.Kind, Repo: repo, EventTimestamp: e.OccurredAt, Metadata: metadata}); err != nil {
 			return err
 		}
 	}
-	_, err = io.WriteString(w, `],"teams":[],"memberships":[]}`)
+	return sw.endWithoutPeople()
+}
+
+// signalWriter owns the scorer input envelope, so the database and in-memory paths cannot drift apart.
+type signalWriter struct {
+	w       io.Writer
+	enc     *json.Encoder
+	written bool
+}
+
+// beginSignals writes the organization and query and opens the signal list.
+func beginSignals(w io.Writer, organization string, query json.RawMessage) (*signalWriter, error) {
+	name, err := json.Marshal(organization)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := fmt.Fprintf(w, `{"organization":%s,"query":%s,"signals":[`, name, query); err != nil {
+		return nil, err
+	}
+	return &signalWriter{w: w, enc: json.NewEncoder(w)}, nil
+}
+
+func (s *signalWriter) write(sig signal) error {
+	if s.written {
+		if _, err := io.WriteString(s.w, ","); err != nil {
+			return err
+		}
+	}
+	s.written = true
+	return s.enc.Encode(sig)
+}
+
+// openTeams closes the signal list and opens the team list.
+func (s *signalWriter) openTeams() error {
+	_, err := io.WriteString(s.w, `],"teams":[`)
+	return err
+}
+
+// endWithoutPeople closes the signal list with no teams or memberships.
+func (s *signalWriter) endWithoutPeople() error {
+	_, err := io.WriteString(s.w, `],"teams":[],"memberships":[]}`)
 	return err
 }

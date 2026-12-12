@@ -1,7 +1,6 @@
 package administration_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -26,7 +25,7 @@ type fixture struct {
 func newFixture(t *testing.T) fixture {
 	t.Helper()
 	f := fixture{pool: testdb.New(t)}
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := f.pool.QueryRow(ctx, `INSERT INTO users (github_id, login) VALUES (1, 'owner') RETURNING id`).Scan(&f.actor); err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +41,7 @@ func newFixture(t *testing.T) fixture {
 
 func (f fixture) exec(t *testing.T, sql string, args ...any) {
 	t.Helper()
-	if _, err := f.pool.Exec(context.Background(), sql, args...); err != nil {
+	if _, err := f.pool.Exec(t.Context(), sql, args...); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -64,7 +63,7 @@ func (f fixture) input(n int) adminstore.NewOperation {
 
 func (f fixture) insert(t *testing.T, n int, enqueue bool) adminstore.Operation {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	var op adminstore.Operation
 	err := store.WithInstallation(ctx, f.pool, f.actor, 10, func(tx pgx.Tx) error {
 		var created bool
@@ -97,7 +96,7 @@ func (f fixture) insert(t *testing.T, n int, enqueue bool) adminstore.Operation 
 
 func TestInsertOperationConcurrentReplayAndConflict(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	type result struct {
 		op      adminstore.Operation
 		created bool
@@ -145,7 +144,7 @@ func TestInsertOperationConcurrentReplayAndConflict(t *testing.T) {
 
 func TestOperationActorTenantAndGrantIsolation(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, false)
 	for _, scope := range [][2]int64{{f.actor + 1, 10}, {f.actor, 20}} {
 		if _, err := adminstore.GetOperation(ctx, f.pool, scope[0], scope[1], op.ID); !errors.Is(err, store.ErrNotFound) {
@@ -174,7 +173,7 @@ func TestOperationActorTenantAndGrantIsolation(t *testing.T) {
 
 func TestOperationInsertRollbackAndKeyScope(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	stop := errors.New("rollback")
 	err := store.WithInstallation(ctx, f.pool, f.actor, 10, func(tx pgx.Tx) error {
 		if _, _, err := adminstore.InsertOperation(ctx, tx, f.input(1)); err != nil {
@@ -206,7 +205,7 @@ func TestOperationInsertRollbackAndKeyScope(t *testing.T) {
 
 func TestCompletedOperationRetainsResultsWithoutRiverJob(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, false)
 	if claimed, err := adminstore.ClaimOperation(ctx, f.pool, op.ID); err != nil || !claimed {
 		t.Fatalf("claim = %v (%v)", claimed, err)
@@ -252,7 +251,7 @@ func TestCompletedOperationRetainsResultsWithoutRiverJob(t *testing.T) {
 
 func TestExecutionTransitionsPreserveFinishedResults(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, false)
 	for i, want := range []bool{true, false} {
 		claimed, err := adminstore.ClaimOperation(ctx, f.pool, op.ID)
@@ -294,7 +293,7 @@ func TestExecutionTransitionsPreserveFinishedResults(t *testing.T) {
 
 func TestChangedMembershipOutcomeStopsWithoutOverwritingUnknownResult(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, false)
 	if claimed, err := adminstore.ClaimOperation(ctx, f.pool, op.ID); err != nil || !claimed {
 		t.Fatalf("claim = %v (%v)", claimed, err)
@@ -329,7 +328,7 @@ func TestChangedMembershipOutcomeStopsWithoutOverwritingUnknownResult(t *testing
 
 func TestPublicInterruptedViewIsReadOnlyAndKeepsCompletedTargets(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	for i, state := range []string{"missing", "cancelled", "completed", "discarded", "stale", "live"} {
 		t.Run(state, func(t *testing.T) {
 			op := f.insert(t, i+1, true)
@@ -374,7 +373,7 @@ func TestPublicInterruptedViewIsReadOnlyAndKeepsCompletedTargets(t *testing.T) {
 
 func TestOperationHistoryPagesByTimestampAndID(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	for i := range 12 {
 		f.insert(t, i, false)
 	}
@@ -405,7 +404,7 @@ func TestSafeOutcomeMessagesAndInternalCredentialPrivacy(t *testing.T) {
 	}
 	f := newFixture(t)
 	op := f.insert(t, 1, false)
-	execution, err := adminstore.LoadExecution(context.Background(), f.pool, op.ID)
+	execution, err := adminstore.LoadExecution(t.Context(), f.pool, op.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +419,7 @@ func TestSafeOutcomeMessagesAndInternalCredentialPrivacy(t *testing.T) {
 
 func TestInsertOperationCapsOutstandingPerActorAndInstallation(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	api := testdb.API(t, f.pool)
 	var second int64
 	if err := f.pool.QueryRow(ctx, `INSERT INTO users (github_id, login) VALUES (2, 'other') RETURNING id`).Scan(&second); err != nil {
@@ -481,7 +480,7 @@ func TestInsertOperationCapsOutstandingPerActorAndInstallation(t *testing.T) {
 
 func TestInsertOperationSerializesConcurrentCapChecks(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	const attempts = 8
 	results := make(chan error, attempts)
 	start := make(chan struct{})

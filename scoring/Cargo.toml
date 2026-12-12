@@ -23,3 +23,9 @@ missing_docs = "warn"
 
 [lints.clippy]
 pedantic = { level = "warn", priority = -1 }
+# The binary must exit 1 or 2 with one stderr line for Go, never panic. indexing_slicing stays off:
+# the indexes are enum discriminants into arrays sized by COUNT (checked at build time) or
+# positions from maps built in the same function.
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"

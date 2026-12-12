@@ -14,7 +14,7 @@ import { memberKeys } from './keys';
 import { membersPageSchema } from './schemas';
 import type { MemberRole } from './types';
 
-type MemberParams = QueryParams<'/v1/organizations/{login}/administration/members'>;
+export type MemberParams = QueryParams<'/v1/organizations/{login}/administration/members'>;
 
 // The server orders members by login, so a page is a stable slice of the directory.
 export function membersQueryOptions(login: string, params: MemberParams, axios?: AxiosInstance) {

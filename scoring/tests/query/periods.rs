@@ -1,4 +1,4 @@
-use gitorgasm_scoring::{Period, PeriodInstant, PeriodPreset, ScoreQuery, ScoringCatalog, ScoringError, SignalType};
+use gitorgasm_scoring::{Period, PeriodInstant, PeriodPreset, ScoreQuery, ScoringError, SignalType, score};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
@@ -10,19 +10,11 @@ fn instant(value: &str) -> PeriodInstant {
 
 #[test]
 fn timestamp_and_rules_errors_keep_their_precedence() {
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization(
-            "org",
-            vec![signal(1, "alice", "repo", SignalType::Commit, "invalid")],
-            vec![],
-            vec![],
-        )
-        .unwrap();
+    let signals = vec![signal(1, "alice", "repo", SignalType::Commit, "invalid")];
     let mut query = ScoreQuery::default();
     query.rules.spam_penalty = 1.0;
     assert_eq!(
-        catalog.query("org", &query),
+        score(&signals, &[], &[], &query),
         Err(ScoringError::InvalidRule("spamPenalty"))
     );
 
@@ -31,59 +23,50 @@ fn timestamp_and_rules_errors_keep_their_precedence() {
         end: instant("2026-02-01T00:00:00Z"),
     };
     assert_eq!(
-        catalog.query("org", &query),
+        score(&signals, &[], &[], &query),
         Err(ScoringError::InvalidTimestamp("invalid".into()))
     );
 
     query.filter.users = vec![2];
     assert_eq!(
-        catalog.query("org", &query),
+        score(&signals, &[], &[], &query),
         Err(ScoringError::InvalidRule("spamPenalty"))
     );
 }
 
 #[test]
 fn custom_and_relative_periods_use_utc_half_open_boundaries() {
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization(
-            "org",
-            vec![
-                signal(1, "before", "repo", SignalType::Commit, "2026-01-04T23:59:59Z"),
-                signal(2, "start", "repo", SignalType::Commit, "2026-01-05T02:00:00+02:00"),
-                signal(3, "inside", "repo", SignalType::Commit, "2026-01-07T23:59:59Z"),
-                signal(4, "end", "repo", SignalType::Commit, "2026-01-08T00:00:00Z"),
-            ],
-            vec![],
-            vec![],
-        )
-        .unwrap();
+    let signals = vec![
+        signal(1, "before", "repo", SignalType::Commit, "2026-01-04T23:59:59Z"),
+        signal(2, "start", "repo", SignalType::Commit, "2026-01-05T02:00:00+02:00"),
+        signal(3, "inside", "repo", SignalType::Commit, "2026-01-07T23:59:59Z"),
+        signal(4, "end", "repo", SignalType::Commit, "2026-01-08T00:00:00Z"),
+    ];
     let mut query = ScoreQuery::default();
     let end = instant("2026-01-08T00:00:00Z");
     query.period = Period::Custom {
         start: instant("2026-01-05T00:00:00Z"),
         end,
     };
-    let names: Vec<_> = catalog
-        .query("org", &query)
+    let names: Vec<_> = score(&signals, &[], &[], &query)
         .unwrap()
         .contributors
-        .iter()
-        .map(|r| r.user_login.as_str())
+        .into_iter()
+        .map(|r| r.user_login)
         .collect();
     assert_eq!(names, ["start", "inside"]);
     query.period = Period::Preset {
         preset: PeriodPreset::ThisWeek,
         as_of: end,
     };
-    assert_eq!(catalog.query("org", &query).unwrap().contributors.len(), 2);
+    assert_eq!(score(&signals, &[], &[], &query).unwrap().contributors.len(), 2);
     query.period = Period::Preset {
         preset: PeriodPreset::Last7Days,
         as_of: end,
     };
-    assert_eq!(catalog.query("org", &query).unwrap().contributors.len(), 3);
+    assert_eq!(score(&signals, &[], &[], &query).unwrap().contributors.len(), 3);
     query.period = Period::Custom { start: end, end };
-    assert_eq!(catalog.query("org", &query), Err(ScoringError::InvalidPeriod));
+    assert_eq!(score(&signals, &[], &[], &query), Err(ScoringError::InvalidPeriod));
 }
 
 #[test]
@@ -111,32 +94,24 @@ fn calendar_presets_use_utc_across_leap_days_months_and_iso_years() {
     ] {
         let start = OffsetDateTime::parse(start, &Rfc3339).unwrap();
         let end = OffsetDateTime::parse(as_of, &Rfc3339).unwrap();
-        let mut catalog = ScoringCatalog::default();
-        catalog
-            .replace_organization(
-                "org",
-                vec![
-                    signal(
-                        1,
-                        "before",
-                        "repo",
-                        SignalType::Commit,
-                        &(start - time::Duration::NANOSECOND).format(&Rfc3339).unwrap(),
-                    ),
-                    signal(2, "start", "repo", SignalType::Commit, &start.format(&Rfc3339).unwrap()),
-                    signal(
-                        3,
-                        "inside",
-                        "repo",
-                        SignalType::Commit,
-                        &(end - time::Duration::NANOSECOND).format(&Rfc3339).unwrap(),
-                    ),
-                    signal(4, "end", "repo", SignalType::Commit, as_of),
-                ],
-                vec![],
-                vec![],
-            )
-            .unwrap();
+        let signals = vec![
+            signal(
+                1,
+                "before",
+                "repo",
+                SignalType::Commit,
+                &(start - time::Duration::NANOSECOND).format(&Rfc3339).unwrap(),
+            ),
+            signal(2, "start", "repo", SignalType::Commit, &start.format(&Rfc3339).unwrap()),
+            signal(
+                3,
+                "inside",
+                "repo",
+                SignalType::Commit,
+                &(end - time::Duration::NANOSECOND).format(&Rfc3339).unwrap(),
+            ),
+            signal(4, "end", "repo", SignalType::Commit, as_of),
+        ];
         let query = ScoreQuery {
             period: Period::Preset {
                 preset,
@@ -144,12 +119,11 @@ fn calendar_presets_use_utc_across_leap_days_months_and_iso_years() {
             },
             ..ScoreQuery::default()
         };
-        let names: Vec<_> = catalog
-            .query("org", &query)
+        let names: Vec<_> = score(&signals, &[], &[], &query)
             .unwrap()
             .contributors
-            .iter()
-            .map(|row| row.user_login.as_str())
+            .into_iter()
+            .map(|row| row.user_login)
             .collect();
         assert_eq!(names, ["start", "inside"], "{preset:?} at {as_of}");
     }
@@ -226,24 +200,16 @@ fn relaxed_period_inputs_retain_canonical_utc_json() {
 
 #[test]
 fn leap_second_boundaries_do_not_clamp_or_round_regular_events() {
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization(
-            "org",
-            vec![
-                signal(
-                    1,
-                    "last-nanosecond",
-                    "repo",
-                    SignalType::Commit,
-                    "2016-12-31T23:59:59.999999999Z",
-                ),
-                signal(2, "next-minute", "repo", SignalType::Commit, "2017-01-01T00:00:00Z"),
-            ],
-            vec![],
-            vec![],
-        )
-        .unwrap();
+    let signals = vec![
+        signal(
+            1,
+            "last-nanosecond",
+            "repo",
+            SignalType::Commit,
+            "2016-12-31T23:59:59.999999999Z",
+        ),
+        signal(2, "next-minute", "repo", SignalType::Commit, "2017-01-01T00:00:00Z"),
+    ];
     let mut query = ScoreQuery {
         period: Period::Custom {
             start: instant("2016-12-31T23:59:59Z"),
@@ -251,14 +217,14 @@ fn leap_second_boundaries_do_not_clamp_or_round_regular_events() {
         },
         ..ScoreQuery::default()
     };
-    let rows = &catalog.query("org", &query).unwrap().contributors;
+    let rows = &score(&signals, &[], &[], &query).unwrap().contributors;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].user_login, "last-nanosecond");
     query.period = Period::Custom {
         start: instant("2016-12-31T23:59:60Z"),
         end: instant("2017-01-01T00:00:00.000000001Z"),
     };
-    let rows = &catalog.query("org", &query).unwrap().contributors;
+    let rows = &score(&signals, &[], &[], &query).unwrap().contributors;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].user_login, "next-minute");
     query.period = Period::Custom {
@@ -267,32 +233,24 @@ fn leap_second_boundaries_do_not_clamp_or_round_regular_events() {
     };
     query.validate().unwrap();
     assert_eq!(
-        catalog.query("org", &query).unwrap().contributors,
+        score(&signals, &[], &[], &query).unwrap().contributors,
         [] as [gitorgasm_scoring::ContributorScore; 0]
     );
 }
 
 #[test]
 fn rolling_periods_count_an_explicit_leap_second_when_subtracting_days() {
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization(
-            "org",
-            vec![
-                signal(
-                    1,
-                    "before",
-                    "repo",
-                    SignalType::Commit,
-                    "2016-12-25T00:00:00.249999999Z",
-                ),
-                signal(2, "start", "repo", SignalType::Commit, "2016-12-25T00:00:00.250Z"),
-                signal(3, "end", "repo", SignalType::Commit, "2017-01-01T00:00:00Z"),
-            ],
-            vec![],
-            vec![],
-        )
-        .unwrap();
+    let signals = vec![
+        signal(
+            1,
+            "before",
+            "repo",
+            SignalType::Commit,
+            "2016-12-25T00:00:00.249999999Z",
+        ),
+        signal(2, "start", "repo", SignalType::Commit, "2016-12-25T00:00:00.250Z"),
+        signal(3, "end", "repo", SignalType::Commit, "2017-01-01T00:00:00Z"),
+    ];
     let query = ScoreQuery {
         period: Period::Preset {
             preset: PeriodPreset::Last7Days,
@@ -300,7 +258,7 @@ fn rolling_periods_count_an_explicit_leap_second_when_subtracting_days() {
         },
         ..ScoreQuery::default()
     };
-    let rows = &catalog.query("org", &query).unwrap().contributors;
+    let rows = &score(&signals, &[], &[], &query).unwrap().contributors;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].user_login, "start");
 }

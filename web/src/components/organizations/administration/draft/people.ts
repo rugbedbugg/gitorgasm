@@ -22,6 +22,7 @@ export function mergePeople(
     }
     duplicates += 1;
     const current = next[position];
+    if (!current) continue;
     // A directory hit proves membership and identity. The first position and casing stay.
     next[position] = {
       ...current,

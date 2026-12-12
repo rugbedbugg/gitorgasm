@@ -108,7 +108,7 @@ func TestWorkerSignalShutdown(t *testing.T) {
 					return
 				default:
 				}
-				stopCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+				stopCtx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 2*time.Second)
 				defer cancel()
 				if err := client.StopAndCancel(stopCtx); err != nil {
 					t.Errorf("stop worker after test: %v", err)

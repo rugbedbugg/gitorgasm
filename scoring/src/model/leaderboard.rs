@@ -32,7 +32,7 @@ pub struct RepositoryScore {
 
 /// Team definition, including teams without members.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TeamDefinition {
     /// Team slug.
     pub team_slug: String,
@@ -45,7 +45,7 @@ pub struct TeamDefinition {
 
 /// Team membership used for team scoring.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TeamMembership {
     /// Member's GitHub user id.
     pub user_id: i64,

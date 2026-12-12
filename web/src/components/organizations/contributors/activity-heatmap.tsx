@@ -7,19 +7,15 @@ import { Slider } from '@/components/ui';
 import { AFTER_FIRST_SYNC } from '@/lib/copy';
 import { cn } from '@/lib/utils';
 import { formatCount } from '@/utils/number';
-import { pluralize } from '@/utils/text';
 import { formatUtcDay } from '@/utils/time';
 
+import { eventsLabel } from '../analytics';
 import type { Heatmap } from './data';
 import { HeatmapGrid } from './heatmap-grid';
 import { LEVELS } from './heatmap-layout';
 
 interface Props {
   heatmap: Heatmap;
-}
-
-function events(count: number) {
-  return `${formatCount(count)} ${pluralize(count, 'contribution')}`;
 }
 
 // Opening on the latest active day beats an empty trailing square.
@@ -37,7 +33,7 @@ export function ActivityHeatmap({ heatmap }: Props) {
   const maximum = Math.max(0, ...days.map(day => day.count));
   const day = days[selected];
   const valueText = (index: number) =>
-    days[index] ? `${formatUtcDay(days[index].date)}: ${events(days[index].count)}` : '';
+    days[index] ? `${formatUtcDay(days[index].date)}: ${eventsLabel(days[index].count)}` : '';
 
   return (
     <SectionCard
@@ -75,12 +71,12 @@ export function ActivityHeatmap({ heatmap }: Props) {
               getAriaValueText={(_formatted, value) => valueText(value)}
             />
             <p className="tabular">
-              <UtcDay day={day.date} />: {events(day.count)}
+              <UtcDay day={day.date} />: {eventsLabel(day.count)}
             </p>
           </div>
           <p className="text-sm text-muted-foreground">
             {maximum
-              ? `Darker squares mean more contributions. The busiest day had ${events(maximum)}.`
+              ? `Darker squares mean more contributions. The busiest day had ${eventsLabel(maximum)}.`
               : `No contributions in these ${formatCount(days.length)} days.`}
           </p>
         </div>

@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -99,7 +98,7 @@ func TestAdministrationTypedPlansConfirmAllResourceKinds(t *testing.T) {
 				t.Fatalf("confirmation mutated plan = %+v", got)
 			}
 			var itemCount, plannedCount, confirmedCount int
-			if err := h.pool.QueryRow(context.Background(), `SELECT
+			if err := h.pool.QueryRow(t.Context(), `SELECT
 				count(*) FILTER (WHERE action = 'organization.administration_item'),
 				count(*) FILTER (WHERE action = 'organization.administration_planned'),
 				count(*) FILTER (WHERE action = 'organization.administration_confirmed')
@@ -180,7 +179,7 @@ func TestAdministrationConfirmationRequiresReadyLiveExactActorAndCurrentSession(
 		t.Fatalf("current-session confirmation = %d %s", rec.Code, rec.Body)
 	}
 	var bound []byte
-	if err := h.pool.QueryRow(context.Background(), `SELECT session_hash FROM administration_operations WHERE id = $1`, execution.ID).Scan(&bound); err != nil || string(bound) != string(secure.Hash(second)) {
+	if err := h.pool.QueryRow(t.Context(), `SELECT session_hash FROM administration_operations WHERE id = $1`, execution.ID).Scan(&bound); err != nil || string(bound) != string(secure.Hash(second)) {
 		t.Fatalf("confirmation session binding = %x (%v)", bound, err)
 	}
 	h.exec(`DELETE FROM sessions WHERE id_hash = $1`, secure.Hash(alice))
@@ -193,7 +192,7 @@ func TestAdministrationConfirmationRequiresReadyLiveExactActorAndCurrentSession(
 		t.Fatalf("execution used stale session = %+v", got)
 	}
 	var jobs, confirms int
-	if err := h.pool.QueryRow(context.Background(), `SELECT
+	if err := h.pool.QueryRow(t.Context(), `SELECT
 		(SELECT count(*) FROM river_job WHERE kind = 'administer_organization'),
 		(SELECT count(*) FROM audit_events WHERE action = 'organization.administration_confirmed')`).Scan(&jobs, &confirms); err != nil || jobs != 2 || confirms != 1 {
 		t.Fatalf("confirmation idempotency = jobs %d audits %d (%v)", jobs, confirms, err)
@@ -247,7 +246,7 @@ func TestAdministrationCancelQueuedReadyAndBetweenTargets(t *testing.T) {
 				t.Fatalf("writes after cancel = %d", administrationWriteCount(gh))
 			}
 			var cancelled, items int
-			if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FILTER (WHERE action = 'organization.administration_cancelled'), count(*) FILTER (WHERE action = 'organization.administration_item') FROM audit_events WHERE installation_id = 10`).Scan(&cancelled, &items); err != nil || cancelled != 1 || items != 2 {
+			if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE action = 'organization.administration_cancelled'), count(*) FILTER (WHERE action = 'organization.administration_item') FROM audit_events WHERE installation_id = 10`).Scan(&cancelled, &items); err != nil || cancelled != 1 || items != 2 {
 				t.Fatalf("cancel audits = %d item audits %d (%v)", cancelled, items, err)
 			}
 		})
@@ -283,7 +282,7 @@ func TestAdministrationConfirmAuditFailureRollsBackJobAndExecution(t *testing.T)
 		t.Fatalf("audit failure = %d %s", rec.Code, rec.Body)
 	}
 	var operations, jobs int
-	if err := h.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM administration_operations), (SELECT count(*) FROM river_job WHERE kind = 'administer_organization')`).Scan(&operations, &jobs); err != nil || operations != 1 || jobs != 1 {
+	if err := h.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM administration_operations), (SELECT count(*) FROM river_job WHERE kind = 'administer_organization')`).Scan(&operations, &jobs); err != nil || operations != 1 || jobs != 1 {
 		t.Fatalf("confirmation rollback operations/jobs = %d/%d (%v)", operations, jobs, err)
 	}
 }
@@ -323,7 +322,7 @@ func TestAdministrationExecutionFailuresAreDurableAndNeverReplayed(t *testing.T)
 				t.Fatalf("terminal failure replay = %d %s, writes %d", replay.Code, replay.Body, administrationWriteCount(gh))
 			}
 			var items, completed int
-			if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FILTER (WHERE action = 'organization.administration_item'), count(*) FILTER (WHERE action = 'organization.administration_completed') FROM audit_events WHERE installation_id = 10`).Scan(&items, &completed); err != nil || items != op.TargetCount || completed != 1 {
+			if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FILTER (WHERE action = 'organization.administration_item'), count(*) FILTER (WHERE action = 'organization.administration_completed') FROM audit_events WHERE installation_id = 10`).Scan(&items, &completed); err != nil || items != op.TargetCount || completed != 1 {
 				t.Fatalf("terminal audits = items %d completion %d (%v)", items, completed, err)
 			}
 		})
@@ -364,7 +363,7 @@ func TestAdministrationUncommittedExternalWriteBecomesUnknownWithoutReplay(t *te
 	}
 	h.runAdministration(gh, op.ID)
 	var items, completed, followups int
-	if err := h.pool.QueryRow(context.Background(), `SELECT
+	if err := h.pool.QueryRow(t.Context(), `SELECT
 		(SELECT count(*) FROM audit_events WHERE action = 'organization.administration_item'),
 		(SELECT count(*) FROM audit_events WHERE action = 'organization.administration_completed'),
 		(SELECT count(*) FROM river_job WHERE kind = 'sync_people')`).Scan(&items, &completed, &followups); err != nil || items != 2 || completed != 1 || followups != 0 || administrationWriteCount(gh) != 1 {

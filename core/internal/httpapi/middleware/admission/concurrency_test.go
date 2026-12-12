@@ -50,3 +50,32 @@ func TestLimitConcurrentRejectsAtOnceWhenFull(t *testing.T) {
 		t.Fatalf("slot not released: calls=%d statuses=%d,%d", calls.Load(), first.Code, third.Code)
 	}
 }
+
+func TestConcurrencyIsSharedByWrappedHandlers(t *testing.T) {
+	entered, release := make(chan struct{}), make(chan struct{})
+	limit := admission.NewConcurrency(1)
+	slow := limit.Limit(func(w http.ResponseWriter, _ *http.Request) {
+		close(entered)
+		<-release
+		w.WriteHeader(http.StatusNoContent)
+	})
+	other := limit.Limit(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		slow.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/", nil))
+	}()
+	<-entered
+	rec := httptest.NewRecorder()
+	other.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("second route while the shared slot is taken = %d, want 503", rec.Code)
+	}
+	close(release)
+	<-done
+	rec = httptest.NewRecorder()
+	other.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("after release = %d, want 204", rec.Code)
+	}
+}

@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"errors"
@@ -56,7 +55,7 @@ func TestSignedCommentDeletionRefreshesScoresWithoutAdvancingFullCoverage(t *tes
 		VALUES (10,1,1,$1,$1,3)`, covered)
 	h.exec(`INSERT INTO score_snapshots (installation_id,generation,query_key,result)
 		VALUES (10,1,'default','{"contributors":[],"repositories":[],"teams":[]}')`)
-	ctx := context.Background()
+	ctx := t.Context()
 	gh := github.New(cfg)
 	tw := rivertest.NewWorker(t, riverpgxv5.New(h.worker), &river.Config{}, &webhook.Worker{Pool: h.worker, Deliveries: webhooks.NewSystem(h.system), GitHub: gh})
 	deliver := func(id string, installationID int64) {

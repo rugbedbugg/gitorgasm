@@ -27,6 +27,9 @@ type fakeGitHub struct {
 	rateLimitPage      int // when > 0, this repository page answers with a primary rate limit
 	gone               bool
 	installationStatus int
+	installationDown   atomic.Bool  // the installation endpoint answers 502
+	suspended          atomic.Bool  // the installation endpoint reports it suspended
+	repositoryLists    atomic.Int32 // calls to list the installation's repositories
 	tokenMints         atomic.Int32
 	contributions      bool
 	failEvents         atomic.Bool
@@ -36,6 +39,7 @@ type fakeGitHub struct {
 }
 
 func (f *fakeGitHub) handler(t *testing.T) http.Handler {
+	t.Helper()
 	mux := http.NewServeMux()
 	appAuth := func(r *http.Request) bool {
 		raw := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -57,13 +61,22 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 			_, _ = w.Write([]byte(`{"message":"Not Found"}`))
 			return
 		}
+		if f.installationDown.Load() {
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte(`{"message":"private installation failure"}`))
+			return
+		}
 		if f.installationStatus != 0 {
 			w.WriteHeader(f.installationStatus)
 			_, _ = w.Write([]byte(`{"message":"private installation failure"}`))
 			return
 		}
-		_, _ = fmt.Fprintf(w, `{"id":%s,"repository_selection":"all","permissions":{"metadata":"read"},
-			"account":{"id":100,"login":"acme","type":"Organization","avatar_url":"https://a.example/acme"}}`, r.PathValue("id"))
+		suspendedAt := "null"
+		if f.suspended.Load() {
+			suspendedAt = `"2026-01-02T00:00:00Z"`
+		}
+		_, _ = fmt.Fprintf(w, `{"id":%s,"repository_selection":"all","permissions":{"metadata":"read"},"suspended_at":%s,
+			"account":{"id":100,"login":"acme","type":"Organization","avatar_url":"https://a.example/acme"}}`, r.PathValue("id"), suspendedAt)
 	})
 	mux.HandleFunc("POST /app/installations/{id}/access_tokens", func(w http.ResponseWriter, r *http.Request) {
 		if !appAuth(r) {
@@ -74,6 +87,7 @@ func (f *fakeGitHub) handler(t *testing.T) http.Handler {
 		_, _ = fmt.Fprintf(w, `{"token":"ghs_test","expires_at":%q}`, time.Now().Add(time.Hour).UTC().Format(time.RFC3339))
 	})
 	mux.HandleFunc("GET /installation/repositories", func(w http.ResponseWriter, r *http.Request) {
+		f.repositoryLists.Add(1)
 		if r.Header.Get("Authorization") != "Bearer ghs_test" || r.Header.Get("X-GitHub-Api-Version") != github.APIVersion {
 			w.WriteHeader(http.StatusUnauthorized)
 			return

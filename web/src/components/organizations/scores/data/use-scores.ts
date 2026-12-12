@@ -1,7 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useSyncStatus } from '../../sync';
+import { usePublicationRefetch, useSyncStatus } from '../../sync';
 import { scoresQueryOptions } from './scores-query';
 import type { ScoreRequest } from './types';
 import { usePresets } from './use-presets';
@@ -10,15 +10,7 @@ export function useScores(login: string, req: ScoreRequest) {
   const client = useQueryClient();
   const sync = useSyncStatus(login);
   const board = useQuery(scoresQueryOptions(login, req));
-  const refetch = board.refetch;
-  const revision = sync.data ? JSON.stringify(sync.data.scoring) : undefined;
-  const previous = useRef(revision);
-  useEffect(() => {
-    if (revision && revision !== previous.current) {
-      previous.current = revision;
-      void refetch();
-    }
-  }, [revision, refetch]);
+  usePublicationRefetch(sync.isError ? undefined : sync.data, board.refetch);
   const { page, per_page, view, q, sort, order, applied } = req;
   const totalPages = board.data?.page.total_pages ?? 0;
   useEffect(() => {

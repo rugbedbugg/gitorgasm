@@ -14,8 +14,9 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/tenancy"
 )
 
-// ReconcileWorker enqueues a refresh sync for every active installation whose store.SyncGap is over.
-// Each installation is judged on its own sync and collection history, inside its own transaction.
+// ReconcileWorker enqueues a refresh sync for every active installation whose store.SyncGap is over,
+// and a status check for every suspended one. Each installation is judged on its own sync and
+// collection history, inside its own transaction.
 type ReconcileWorker struct {
 	river.WorkerDefaults[queue.Reconcile]
 	Pool        *pgxpool.Pool
@@ -23,13 +24,17 @@ type ReconcileWorker struct {
 }
 
 func (w *ReconcileWorker) Work(ctx context.Context, _ *river.Job[queue.Reconcile]) error {
-	ids, err := w.Maintenance.ActiveInstallationIDs(ctx)
+	installations, err := w.Maintenance.LiveInstallations(ctx)
 	if err != nil {
 		return err
 	}
 	client := river.ClientFromContext[pgx.Tx](ctx)
-	for _, id := range ids {
+	for _, inst := range installations {
+		id := inst.ID
 		if err := store.WithWorker(ctx, w.Pool, id, func(tx pgx.Tx) error {
+			if inst.Suspended {
+				return recheckSuspension(ctx, tx, client, id)
+			}
 			if err := recoverCollection(ctx, tx, client, id); err != nil {
 				return err
 			}
@@ -51,6 +56,24 @@ func (w *ReconcileWorker) Work(ctx context.Context, _ *river.Job[queue.Reconcile
 		}
 	}
 	return nil
+}
+
+// recheckSuspension queues a sync that re-reads a suspended installation from GitHub. ADR 0009 lets
+// only that live read lift a stored suspension, and the unsuspend webhook's own follow-up can fail
+// for good, so this is the background path that does not depend on a member signing in. It is an
+// event sync, not a refresh, so store.SyncGap cannot hold it back; a queued or running sync covers it,
+// and the reconcile interval bounds it to one GitHub read per installation per pass. The sync stops
+// after that read while GitHub still reports the suspension, and collection is never queued from here,
+// so nothing is collected until GitHub lifts it.
+func recheckSuspension(ctx context.Context, tx pgx.Tx, client *river.Client[pgx.Tx], id int64) error {
+	if _, live, err := tenancy.LiveSyncJobID(ctx, tx, id); err != nil || live {
+		return err
+	}
+	if err := tenancy.SyncRequested(ctx, tx, id); err != nil {
+		return err
+	}
+	_, err := client.InsertTx(ctx, tx, queue.SyncInstallation{InstallationID: id}, nil)
+	return err
 }
 
 // recoverCollection queues a full pass for an installation that has none of the current input version.

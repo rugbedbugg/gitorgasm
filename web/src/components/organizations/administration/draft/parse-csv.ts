@@ -65,7 +65,8 @@ export function parseCsv(text: string): ImportResult {
 
   // A record whose cells are all empty carries no data.
   const filled = records.filter(record => record.cells.some(cell => cell !== ''));
-  const column = filled.length > 0 ? headerColumn(filled[0]) : -1;
+  const first = filled[0];
+  const column = first ? headerColumn(first) : -1;
   const hasHeader = column !== -1;
   const data = hasHeader ? filled.slice(1) : filled;
   const singleColumn = filled.every(

@@ -15,6 +15,7 @@ import type { SyncStatus } from '../sync';
 import { RepositoryEmpty } from './repository-empty';
 import { RepositoryFilters } from './repository-filters';
 import { RepositoryTable } from './repository-table';
+import { repositoryRequest } from './repository-url';
 import { useRepositories } from './use-repositories';
 import { useRepositoryFilters } from './use-repository-filters';
 
@@ -30,14 +31,15 @@ export function RepositoryDirectory({ login, status }: Props) {
   const { sort, order } = filters.sort;
   const repositories = useRepositories(
     login,
-    {
+    repositoryRequest({
       page,
       per_page: perPage,
-      ...(search.q ? { q: search.q } : {}),
-      ...(sort !== 'name' || order !== 'asc' ? { sort, order } : {}),
-      ...(filters.visibility !== 'all' ? { visibility: filters.visibility } : {}),
-      ...(filters.kind !== 'all' ? { kind: filters.kind } : {}),
-    },
+      q: search.q,
+      sort,
+      order,
+      visibility: filters.visibility,
+      kind: filters.kind,
+    }),
     status ? status.succeeded_at : undefined
   );
   const data = !repositories.isError ? repositories.data : undefined;

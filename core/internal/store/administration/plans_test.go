@@ -2,7 +2,6 @@ package administration_test
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -21,7 +20,7 @@ import (
 
 func (f fixture) insertIntent(t *testing.T, in adminstore.NewOperation, enqueue bool) adminstore.Operation {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	var op adminstore.Operation
 	err := store.WithInstallation(ctx, f.pool, in.ActorUserID, in.InstallationID, func(tx pgx.Tx) error {
 		var created bool
@@ -54,7 +53,7 @@ func (f fixture) insertIntent(t *testing.T, in adminstore.NewOperation, enqueue 
 
 func (f fixture) prepare(t *testing.T, n int) adminstore.Operation {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	in := f.input(n)
 	in.Mode = "plan"
 	op := f.insertIntent(t, in, true)
@@ -80,9 +79,9 @@ func (f fixture) confirm(t *testing.T, in adminstore.Confirmation) (adminstore.O
 	t.Helper()
 	var op adminstore.Operation
 	var created bool
-	err := store.WithInstallation(context.Background(), f.pool, in.ActorUserID, in.InstallationID, func(tx pgx.Tx) error {
+	err := store.WithInstallation(t.Context(), f.pool, in.ActorUserID, in.InstallationID, func(tx pgx.Tx) error {
 		var err error
-		op, created, err = adminstore.ConfirmPlan(context.Background(), tx, in)
+		op, created, err = adminstore.ConfirmPlan(t.Context(), tx, in)
 		return err
 	})
 	return op, created, err
@@ -100,7 +99,7 @@ func (f fixture) confirmation(plan string, n int) adminstore.Confirmation {
 func (f fixture) auditCount(t *testing.T, id, action string) int {
 	t.Helper()
 	var count int
-	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_events
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM audit_events
 		WHERE target = $1 AND action = $2`, "administration_operation:"+id, action).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +108,7 @@ func (f fixture) auditCount(t *testing.T, id, action string) int {
 
 func TestPlanPredictionsReadyAndImmutableConfirmation(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	in := f.input(1)
 	in.Mode, in.Kind = "plan", "team_create"
 	in.Payload = json.RawMessage(`{"name":"Platform Engineering","description":"","privacy":"closed"}`)
@@ -199,7 +198,7 @@ func TestConfirmPlanReplayPrecedesExpiryAndRejectsConflicts(t *testing.T) {
 		t.Fatalf("different plan same key = %v", err)
 	}
 	var executions int
-	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM administration_operations WHERE plan_of IS NOT NULL`).Scan(&executions); err != nil || executions != 1 {
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM administration_operations WHERE plan_of IS NOT NULL`).Scan(&executions); err != nil || executions != 1 {
 		t.Fatalf("executions = %d (%v)", executions, err)
 	}
 }
@@ -257,9 +256,9 @@ func TestConfirmPlanConcurrentIdempotency(t *testing.T) {
 			in := f.confirmation(plan.ID, 1)
 			in.ID = fmt.Sprintf("concurrent-confirmation-%d", n)
 			var r result
-			r.err = store.WithInstallation(context.Background(), f.pool, in.ActorUserID, in.InstallationID, func(tx pgx.Tx) error {
+			r.err = store.WithInstallation(t.Context(), f.pool, in.ActorUserID, in.InstallationID, func(tx pgx.Tx) error {
 				var err error
-				r.op, r.created, err = adminstore.ConfirmPlan(context.Background(), tx, in)
+				r.op, r.created, err = adminstore.ConfirmPlan(t.Context(), tx, in)
 				return err
 			})
 			results <- r
@@ -274,7 +273,7 @@ func TestConfirmPlanConcurrentIdempotency(t *testing.T) {
 
 func TestPlanningCountsTowardCapsButReadyDoesNot(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	for n := range adminstore.MaxOutstandingPerActor {
 		in := f.input(n)
 		in.Mode = "plan"
@@ -303,7 +302,7 @@ func TestPlanningCountsTowardCapsButReadyDoesNot(t *testing.T) {
 
 func TestPlanningInterruptionProjectsWithoutChangingPredictions(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	in := f.input(1)
 	in.Mode = "plan"
 	op := f.insertIntent(t, in, true)
@@ -332,7 +331,7 @@ func TestPlanningInterruptionProjectsWithoutChangingPredictions(t *testing.T) {
 
 func TestTypedResourcesAndHistoricalNullableReferences(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	for n, tc := range []struct{ kind, targetKind, ref, code string }{
 		{"invitation_cancellation", "invitation", "9223372036854775807", "invitation_cancelled"},
 		{"team_create", "team", "Platform Engineering", "team_created"},
@@ -384,7 +383,7 @@ func TestTypedResourcesAndHistoricalNullableReferences(t *testing.T) {
 
 func TestPlanPreparationAuditFailureIsAtomic(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	in := f.input(1)
 	in.Mode = "plan"
 	op := f.insertIntent(t, in, true)
@@ -427,7 +426,7 @@ func TestPlanPreparationAuditFailureIsAtomic(t *testing.T) {
 
 func TestExpansionWriterCanStillCreateHistoricalLoginReceipt(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	in := f.input(1)
 	// This is the preceding release's actual column shape: no mode, payload,
 	// target kind or target ref. Expansion compatibility must survive cutover.

@@ -25,8 +25,8 @@ interface Props {
 export function ScoreTabs({ login, result, controls }: Props) {
   const { view, q, sort, applied } = controls;
   const search = useSearchParam();
-  const scope = [view, q, sort.key, sort.order, applied ? canonical(applied) : ''].join('|');
-  const topScore = useTopScore(scope, result.page.page, result.data);
+  const scope = [view, q, applied ? canonical(applied) : ''].join('|');
+  const topScore = useTopScore(scope, sort, result.page.page, result.data);
   return (
     <Tabs
       value={view}

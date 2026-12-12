@@ -17,8 +17,10 @@ pub(super) fn signals() -> Vec<Signal> {
         let day = i % 28 + 1;
         let hour = i / 28 % 24;
         let second = i / (28 * 24) % 60;
+        #[expect(clippy::expect_used, reason = "a remainder below 200 always fits in i64")]
+        let user = i64::try_from(i % 200).expect("the remainder is below 200") + 1;
         signals.push(Signal {
-            user_id: i64::try_from(i % 200).expect("the remainder is below 200") + 1,
+            user_id: user,
             user_login: format!("user-{}", i % 200 + 1),
             kind: kinds[(i / 200) % kinds.len()],
             repo: format!("repo-{}", (i / 200) % 40 + 1),

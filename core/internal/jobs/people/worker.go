@@ -3,6 +3,7 @@ package people
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -62,7 +63,7 @@ func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64) error {
 		return nil
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("people sync: load installation: %w", err)
 	}
 	started := w.Now().UTC()
 	var run peoplestore.Run
@@ -72,14 +73,14 @@ func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64) error {
 		return err
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("people sync: start run: %w", err)
 	}
 	if inst.AccountType != "Organization" && run.Cursor.Resource != peoplestore.ResourceComplete {
 		if err := execution.WithWorkerConn(ctx, conn, id, func(tx pgx.Tx) error {
 			return peoplestore.StagePage(ctx, tx, run.ID, "teams", 0, 1, []peoplestore.Team{},
 				peoplestore.Cursor{Resource: peoplestore.ResourceComplete})
 		}); err != nil {
-			return err
+			return fmt.Errorf("people sync: skip teams: %w", err)
 		}
 		run.Cursor = peoplestore.Cursor{Resource: peoplestore.ResourceComplete}
 	}
@@ -100,14 +101,14 @@ func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64) error {
 					run, err = peoplestore.StartRun(ctx, tx, id, started)
 					return err
 				}); err != nil {
-					return err
+					return fmt.Errorf("people sync: restart run: %w", err)
 				}
 				teams = nil
 				teamsLoaded = false
 				restarted = true
 				continue
 			}
-			return err
+			return fmt.Errorf("people sync: read %s page: %w", run.Cursor.Resource, err)
 		}
 		if !teamsLoaded && nextURL == "" && (run.Cursor.Resource == "owners" || run.Cursor.Resource == "team_repositories") {
 			err = execution.WithWorkerConn(ctx, conn, id, func(tx pgx.Tx) error {
@@ -116,7 +117,7 @@ func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64) error {
 				return err
 			})
 			if err != nil {
-				return err
+				return fmt.Errorf("people sync: load teams: %w", err)
 			}
 			teamsLoaded = true
 		}
@@ -128,7 +129,7 @@ func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64) error {
 			return peoplestore.StagePage(ctx, tx, run.ID, run.Cursor.Resource,
 				run.Cursor.TeamID, run.Cursor.PageNumber, rows, next)
 		}); err != nil {
-			return err
+			return fmt.Errorf("people sync: stage %s page: %w", run.Cursor.Resource, err)
 		}
 		run.Cursor = next
 	}

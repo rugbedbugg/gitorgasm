@@ -1,7 +1,6 @@
 package github
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -20,70 +19,70 @@ func TestAdministrationRequestsUseUserCredentialsAndDocumentedBodies(t *testing.
 		call                               func(*Client) error
 	}{
 		{"own membership", "GET", "/user/memberships/orgs/acme", "", `{"state":"active","role":"admin","organization":{"id":1,"login":"acme"}}`, func(c *Client) error {
-			_, err := c.OrganizationMembership(context.Background(), "exact-session", "acme")
+			_, err := c.OrganizationMembership(t.Context(), "exact-session", "acme")
 			return err
 		}},
 		{"user", "GET", "/users/mona_shortcode", "", `{"id":2,"login":"mona_shortcode","type":"User"}`, func(c *Client) error {
-			u, err := c.UserByLogin(context.Background(), "exact-session", "mona_shortcode")
+			u, err := c.UserByLogin(t.Context(), "exact-session", "mona_shortcode")
 			if err == nil && u.Type != "User" {
 				t.Error("lost user type")
 			}
 			return err
 		}},
 		{"team", "GET", "/orgs/acme/teams/core", "", `{"id":3,"name":"Core","slug":"core"}`, func(c *Client) error {
-			_, err := c.OrganizationTeam(context.Background(), "exact-session", "acme", "core")
+			_, err := c.OrganizationTeam(t.Context(), "exact-session", "acme", "core")
 			return err
 		}},
 		{"membership", "GET", "/orgs/acme/memberships/mona", "", `{"state":"pending","role":"member"}`, func(c *Client) error {
-			_, err := c.MemberMembership(context.Background(), "exact-session", "acme", "mona")
+			_, err := c.MemberMembership(t.Context(), "exact-session", "acme", "mona")
 			return err
 		}},
 		{"team membership", "GET", "/orgs/acme/teams/core/memberships/mona", "", `{"state":"active","role":"maintainer"}`, func(c *Client) error {
-			m, err := c.TeamMembership(context.Background(), "exact-session", "acme", "core", "mona")
+			m, err := c.TeamMembership(t.Context(), "exact-session", "acme", "core", "mona")
 			if err == nil && m.Role != "maintainer" {
 				t.Error("lost maintainer role")
 			}
 			return err
 		}},
 		{"invite", "POST", "/orgs/acme/invitations", `{"invitee_id":2,"role":"direct_member"}`, `{"id":9,"email":"private@example.com"}`, func(c *Client) error {
-			return c.InviteOrganizationMember(context.Background(), "exact-session", "acme", 2)
+			return c.InviteOrganizationMember(t.Context(), "exact-session", "acme", 2)
 		}},
 		{"set role", "PUT", "/orgs/acme/memberships/mona", `{"role":"admin"}`, `{"state":"active","role":"admin"}`, func(c *Client) error {
-			_, err := c.SetOrganizationRole(context.Background(), "exact-session", "acme", "mona", "admin")
+			_, err := c.SetOrganizationRole(t.Context(), "exact-session", "acme", "mona", "admin")
 			return err
 		}},
 		{"add team", "PUT", "/orgs/acme/teams/core/memberships/mona", `{"role":"member"}`, `{"state":"pending","role":"member"}`, func(c *Client) error {
-			_, err := c.AddTeamMember(context.Background(), "exact-session", "acme", "core", "mona")
+			_, err := c.AddTeamMember(t.Context(), "exact-session", "acme", "core", "mona")
 			return err
 		}},
 		{"remove member", "DELETE", "/orgs/acme/members/mona", "", "", func(c *Client) error {
-			return c.RemoveOrganizationMember(context.Background(), "exact-session", "acme", "mona")
+			return c.RemoveOrganizationMember(t.Context(), "exact-session", "acme", "mona")
 		}},
 		{"cancel invitation", "DELETE", "/orgs/acme/invitations/81", "", "", func(c *Client) error {
-			return c.CancelOrganizationInvitation(context.Background(), "exact-session", "acme", 81)
+			return c.CancelOrganizationInvitation(t.Context(), "exact-session", "acme", 81)
 		}},
 		{"remove maintainer", "DELETE", "/orgs/acme/teams/core/memberships/mona", "", "", func(c *Client) error {
-			return c.RemoveTeamMember(context.Background(), "exact-session", "acme", "core", "mona")
+			return c.RemoveTeamMember(t.Context(), "exact-session", "acme", "core", "mona")
 		}},
 		{"create team", "POST", "/orgs/acme/teams", `{"name":"Core People","privacy":"secret"}`, `{"id":81,"name":"Core People","slug":"github-slug","description":null,"privacy":"secret"}`, func(c *Client) error {
-			team, err := c.CreateOrganizationTeam(context.Background(), "exact-session", "acme", models.TeamChanges{Name: new("Core People"), Privacy: new("secret")})
+			team, err := c.CreateOrganizationTeam(t.Context(), "exact-session", "acme", models.TeamChanges{Name: new("Core People"), Privacy: new("secret")})
 			if err == nil && (team.ID != 81 || team.Slug != "github-slug") {
 				t.Error("lost GitHub resource identity")
 			}
 			return err
 		}},
 		{"sparse update team", "PATCH", "/orgs/acme/teams/core", `{"description":""}`, `{"id":81,"name":"Core People","slug":"github-slug","description":"","privacy":"secret"}`, func(c *Client) error {
-			team, err := c.UpdateOrganizationTeam(context.Background(), "exact-session", "acme", "core", models.TeamChanges{Description: new("")})
+			team, err := c.UpdateOrganizationTeam(t.Context(), "exact-session", "acme", "core", models.TeamChanges{Description: new("")})
 			if err == nil && (team.Description == nil || *team.Description != "" || team.Privacy != "secret") {
 				t.Error("lost sparse team result")
 			}
 			return err
 		}},
 		{"delete team", "DELETE", "/orgs/acme/teams/core", "", "", func(c *Client) error {
-			return c.DeleteOrganizationTeam(context.Background(), "exact-session", "acme", "core")
+			return c.DeleteOrganizationTeam(t.Context(), "exact-session", "acme", "core")
 		}},
 		{"nullable invitation list", "GET", "/orgs/acme/invitations", "", `[{"id":81,"login":null,"role":"direct_member","email":"never-decoded@example.com"}]`, func(c *Client) error {
-			invitations, _, err := c.OrganizationInvitationsPage(context.Background(), "exact-session", "acme", 1)
+			invitations, _, err := c.OrganizationInvitationsPage(t.Context(), "exact-session", "acme", 1)
 			if err == nil && (len(invitations) != 1 || invitations[0].ID != 81 || invitations[0].Login != nil) {
 				t.Error("lost unresolved invitation identity")
 			}
@@ -157,11 +156,11 @@ func TestAdministrationDirectoriesAreBoundedAndPublicSearchIsUnauthenticated(t *
 	}))
 	defer srv.Close()
 	c := New(&config.GitHub{APIBaseURL: srv.URL, RequestTimeout: time.Second})
-	users, next, incomplete, err := c.SearchUsersPage(context.Background(), "octo cat type:user", 2)
+	users, next, incomplete, err := c.SearchUsersPage(t.Context(), "octo cat type:user", 2)
 	if err != nil || !next || !incomplete || len(users) != 1 {
 		t.Fatalf("search result=%v %v %v %v", users, next, incomplete, err)
 	}
-	teams, next, err := c.OrganizationTeamsPage(context.Background(), "exact-session", "acme", 2)
+	teams, next, err := c.OrganizationTeamsPage(t.Context(), "exact-session", "acme", 2)
 	if err != nil || !next || len(teams) != 1 {
 		t.Fatalf("teams=%v next=%v err=%v", teams, next, err)
 	}
@@ -179,7 +178,7 @@ func TestAdministrationDirectoriesAreBoundedAndPublicSearchIsUnauthenticated(t *
 
 func TestAdministrationClientRejectsUnsafeArgumentsBeforeCallingGitHub(t *testing.T) {
 	c := New(&config.GitHub{APIBaseURL: "http://127.0.0.1:1", RequestTimeout: time.Second})
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, call := range []func() error{
 		func() error { _, err := c.MemberMembership(ctx, "token", "acme", "../owner"); return err },
 		func() error { _, err := c.SetOrganizationRole(ctx, "token", "acme", "user", "maintainer"); return err },

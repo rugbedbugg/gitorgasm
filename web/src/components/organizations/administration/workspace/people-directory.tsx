@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { parseAsInteger, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { parseAsInteger, useQueryStates } from 'nuqs';
 
 import {
   DataTable,
@@ -18,19 +18,16 @@ import {
 import { routes } from '@/lib';
 
 import { ReadError } from '../../feedback';
-import { useMemberDirectory, type MemberRole } from '../data';
+import { useMemberDirectory } from '../data';
 import { RoleFilter } from '../editor/role-filter';
 import { roleLabel } from '../model';
+import { MEMBER_SORT_DEFAULT, MEMBER_SORTS, memberRequest, memberUrlParsers } from './member-url';
 
 interface Member {
   id: number;
   login: string;
   role: 'member' | 'admin';
 }
-
-// Owners sort before members. The server breaks ties by login.
-const MEMBER_SORTS = ['role', 'login'] as const;
-const ROLES = ['all', 'member', 'admin'] as const satisfies readonly MemberRole[];
 
 function columns(org: string): Column<Member>[] {
   return [
@@ -43,6 +40,7 @@ function columns(org: string): Column<Member>[] {
           <UserAvatar login={row.login} githubId={row.id} size="sm" />
           <Link
             href={routes.org(org).contributor(row.id)}
+            prefetch={false}
             className="font-medium wrap-anywhere underline-offset-4 hover:underline"
           >
             {row.login}
@@ -56,21 +54,17 @@ function columns(org: string): Column<Member>[] {
 
 export function PeopleDirectory({ login }: { login: string }) {
   const [filters, setFilters] = useQueryStates(
-    { role: parseAsStringLiteral(ROLES).withDefault('all'), page: parseAsInteger },
+    { role: memberUrlParsers.role, page: parseAsInteger },
     { history: 'replace' }
   );
   const { role } = filters;
   const { page, perPage, setPage, setPerPage } = usePageParams();
   const search = useSearchParam();
-  const { sort, order, setSort } = useSortParam(MEMBER_SORTS, { key: 'role', order: 'asc' });
-  const query = useMemberDirectory(login, {
-    ...(role !== 'all' ? { role } : {}),
-    sort,
-    order,
-    page,
-    per_page: perPage,
-    ...(search.q ? { q: search.q } : {}),
-  });
+  const { sort, order, setSort } = useSortParam(MEMBER_SORTS, MEMBER_SORT_DEFAULT);
+  const query = useMemberDirectory(
+    login,
+    memberRequest({ role, sort, order, page, per_page: perPage, q: search.q })
+  );
   const data = query.data;
 
   return (

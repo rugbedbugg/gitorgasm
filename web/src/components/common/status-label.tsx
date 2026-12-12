@@ -30,21 +30,27 @@ interface Props {
   tone: StatusTone;
   children: ReactNode;
   className?: string;
-  // Inside a button or link the parent takes focus, so the icon must not.
-  focusable?: boolean;
+  // Icon only, with the word on hover and for screen readers. Only for a control that already
+  // names the state in its own accessible name, such as the top-bar sync button.
+  compact?: boolean;
 }
 
-// A colored icon. The label shows on hover or focus and is always read by screen readers.
-export function StatusLabel({ tone, children, className, focusable = true }: Props) {
+// A colored icon beside the status word. Color and icon never carry the state alone.
+export function StatusLabel({ tone, children, className, compact = false }: Props) {
   const Icon = ICONS[tone];
+  if (!compact)
+    return (
+      <span className={cn('inline-flex items-center gap-1.5', className)}>
+        <Icon aria-hidden="true" className={cn('size-4 shrink-0', COLORS[tone])} />
+        <span>{children}</span>
+      </span>
+    );
+
   return (
     <Tooltip>
       <TooltipTrigger
         render={
           <span
-            // Keyboard users need focus to open the label tooltip.
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-            tabIndex={focusable ? 0 : undefined}
             className={cn('inline-flex size-5 shrink-0 items-center justify-center', className)}
           />
         }

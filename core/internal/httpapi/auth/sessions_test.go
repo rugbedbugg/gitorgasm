@@ -2,7 +2,6 @@ package auth
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -21,7 +20,7 @@ import (
 
 func TestRequireSessionBindsExactCookieHashWithoutExposingIt(t *testing.T) {
 	pool := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	userID, err := identity.UpsertUser(ctx, pool, &models.User{ID: 42, Login: "owner"})
 	if err != nil {
 		t.Fatal(err)

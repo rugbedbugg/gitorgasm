@@ -1,10 +1,15 @@
 //! Checks input ordering and deterministic ties.
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test helpers fail by panicking"
+)]
 
-use gitorgasm_scoring::{ScoreQuery, ScoringCatalog, SignalType, TeamDefinition, TeamMembership};
+use gitorgasm_scoring::{ScoreQuery, SignalType, TeamDefinition, TeamMembership, score};
 
 mod common;
-use crate::common::user_signal as signal;
+use crate::common::{assert_score, user_signal as signal};
 
 #[test]
 fn equal_timestamp_quotas_and_equal_scores_retain_input_and_definition_order() {
@@ -26,27 +31,22 @@ fn equal_timestamp_quotas_and_equal_scores_retain_input_and_definition_order() {
         team_name: slug.into(),
         repository_names: None,
     });
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization("org", signals, definitions.into(), memberships.into())
-        .unwrap();
     let mut query = ScoreQuery::default();
     query.rules.daily_quotas = vec![DailyQuota {
         kind: SignalType::Commit,
         limit: 1,
     }];
-    let first = catalog.query("org", &query).unwrap().clone();
+    let first = score(&signals, &definitions, &memberships, &query).unwrap();
     assert_eq!(first.repositories[0].repo_name, "org/z");
-    assert_eq!(first.repositories[0].totals.score, 1.0);
+    assert_score(first.repositories[0].totals.score, 1.0);
     assert_eq!(first.repositories[1].repo_name, "org/a");
-    assert_eq!(first.repositories[1].totals.score, 0.0);
+    assert_score(first.repositories[1].totals.score, 0.0);
     assert_eq!(first.teams[0].team_slug, "z");
     assert_eq!(first.teams[1].team_slug, "a");
-    assert_eq!(first.teams[0].totals.score, 1.0);
-    assert_eq!(first.teams[1].totals.score, 1.0);
+    assert_score(first.teams[0].totals.score, 1.0);
+    assert_score(first.teams[1].totals.score, 1.0);
     assert_eq!([first.teams[0].rank, first.teams[1].rank], [1, 1]);
-    catalog.clear_cache("org").unwrap();
-    assert_eq!(catalog.query("org", &query).unwrap(), &first);
+    assert_eq!(score(&signals, &definitions, &memberships, &query).unwrap(), first);
 }
 
 #[test]
@@ -57,11 +57,7 @@ fn nanosecond_order_and_equal_instant_input_order_choose_latest_login() {
     earlier.user_login = "earlier".into();
     let mut tied = signal(1, SignalType::Commit, "api", "2024-03-01T01:59:59.123000002+02:00");
     tied.user_login = "last-tied".into();
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization("org", vec![later, earlier, tied], vec![], vec![])
-        .unwrap();
-    let boards = catalog.query("org", &ScoreQuery::default()).unwrap();
+    let boards = score(&[later, earlier, tied], &[], &[], &ScoreQuery::default()).unwrap();
     assert_eq!(boards.contributors[0].user_login, "last-tied");
-    assert_eq!(boards.contributors[0].totals.score, 3.0);
+    assert_score(boards.contributors[0].totals.score, 3.0);
 }

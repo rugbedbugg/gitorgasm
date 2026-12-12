@@ -3,10 +3,9 @@ package publicdata
 import (
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	urlquery "github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/query"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/ordering"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/paging"
@@ -23,24 +22,16 @@ type query struct {
 
 // readQuery accepts only the allowed keys, each once, and validates q, page and per_page.
 func readQuery(w http.ResponseWriter, r *http.Request, allowed ...string) (query, bool) {
-	values, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(r.URL.RawQuery) > 4096 {
-		response.Error(w, r, http.StatusBadRequest, "invalid_query", "query parameters are malformed")
+	values, err := urlquery.Allowed(r.URL.RawQuery, append(allowed, "q", "page", "per_page", "sort", "order")...)
+	if err != nil {
+		response.Error(w, r, http.StatusBadRequest, "invalid_query", err.Error())
 		return query{}, false
 	}
-	allowed = append(allowed, "q", "page", "per_page", "sort", "order")
-	for key, vs := range values {
-		if !slices.Contains(allowed, key) || len(vs) != 1 {
-			response.Error(w, r, http.StatusBadRequest, "invalid_query", "query parameters are unknown or repeated")
-			return query{}, false
-		}
-	}
-	search := values.Get("q")
-	if !utf8.ValidString(search) || strings.ContainsFunc(search, unicode.IsControl) || utf8.RuneCountInString(search) > 100 {
-		response.Error(w, r, http.StatusBadRequest, "invalid_query", "q must be valid UTF-8 of at most 100 characters without control characters")
+	search, err := urlquery.Search(values.Get("q"))
+	if err != nil {
+		response.Error(w, r, http.StatusBadRequest, "invalid_query", err.Error())
 		return query{}, false
 	}
-	search = strings.TrimSpace(search)
 	page, err := paging.Parse(values)
 	if err != nil {
 		paging.WriteError(w, r)

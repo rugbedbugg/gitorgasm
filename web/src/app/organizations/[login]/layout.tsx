@@ -20,8 +20,10 @@ export default async function Layout({ children, params }: Props) {
   const qc = getQueryClient();
   if (sync) qc.setQueryData(syncStatusQueryOptions(login).queryKey, sync);
   return (
-    <AppShell defaultOpen={open} mode={mode}>
-      <HydrationBoundary state={dehydrate(qc)}>{children}</HydrationBoundary>
-    </AppShell>
+    <HydrationBoundary state={dehydrate(qc)}>
+      <AppShell defaultOpen={open} mode={mode}>
+        {children}
+      </AppShell>
+    </HydrationBoundary>
   );
 }

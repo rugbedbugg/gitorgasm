@@ -39,7 +39,7 @@ interface Props {
 export function SourceField({ login, kind, actor, people, max, onChange }: Props) {
   const [chosen, setChosen] = useState<Source>('members');
   const allowed = ALLOWED[kind];
-  const source = allowed.includes(chosen) ? chosen : allowed[0];
+  const source = allowed.includes(chosen) ? chosen : (allowed[0] ?? 'members');
 
   return (
     <div className="space-y-6">

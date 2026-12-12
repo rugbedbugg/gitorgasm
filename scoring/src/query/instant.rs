@@ -14,6 +14,22 @@ use self::parse::parse;
 ///
 /// Parse a timestamp with `str::parse`, or convert an ordinary `time::OffsetDateTime`
 /// with `PeriodInstant::try_from`, which rejects unsupported years. Calendar operations are delegated to `time`.
+///
+/// # Examples
+///
+/// ```
+/// use gitorgasm_scoring::PeriodInstant;
+///
+/// let start: PeriodInstant = "2024-02-29T00:00:00Z".parse()?;
+/// let same: PeriodInstant = "2024-02-29T02:00:00+02:00".parse()?;
+/// assert_eq!(start, same);
+/// // A leap second is accepted only on a real leap-second boundary, and sorts after :59.
+/// let leap: PeriodInstant = "2016-12-31T23:59:60Z".parse()?;
+/// assert!(leap > "2016-12-31T23:59:59Z".parse()?);
+/// // Dates that do not exist are rejected.
+/// assert!("2023-02-29T00:00:00Z".parse::<PeriodInstant>().is_err());
+/// # Ok::<(), gitorgasm_scoring::ScoringError>(())
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PeriodInstant {
     instant: OffsetDateTime,

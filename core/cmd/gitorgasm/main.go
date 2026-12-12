@@ -23,6 +23,8 @@ func main() {
 	log := obs.NewLogger(role).With("app_version", version)
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
+	// After the first signal, restore default handling so a second one can force exit during drain.
+	context.AfterFunc(ctx, stop)
 
 	var err error
 	switch role {

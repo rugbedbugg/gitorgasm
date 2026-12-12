@@ -1,7 +1,6 @@
 package httpapi_test
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -82,7 +81,7 @@ func TestContractLoadsAndValidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load contract: %v", err)
 	}
-	if err := doc.Validate(context.Background()); err != nil {
+	if err := doc.Validate(t.Context()); err != nil {
 		t.Fatalf("contract is invalid: %v", err)
 	}
 }

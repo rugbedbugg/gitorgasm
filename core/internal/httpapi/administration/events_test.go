@@ -113,6 +113,7 @@ func TestStreamReceiptAuthorizationLossClosesWithoutJSON(t *testing.T) {
 }
 
 func TestStreamReceiptTransportChangesEndAndReconnect(t *testing.T) {
+	t.Parallel()
 	for _, terminal := range []string{"ready", "completed", "interrupted"} {
 		t.Run(terminal, func(t *testing.T) {
 			t.Parallel()
@@ -207,5 +208,20 @@ func assertReceiptFrame(t *testing.T, reader *bufio.Reader, status string) {
 	}
 	if operation.ID != "receipt" || operation.Status != status {
 		t.Fatalf("receipt = %+v, want %s", operation, status)
+	}
+}
+
+func TestStreamContextEndsWhenServerDrains(t *testing.T) {
+	draining, drain := context.WithCancel(t.Context())
+	ctx, cancel := streamContext(t.Context(), draining, time.Hour)
+	defer cancel()
+	if ctx.Err() != nil {
+		t.Fatal("stream ended before the server drained")
+	}
+	drain()
+	select {
+	case <-ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("stream kept running after the server started draining")
 	}
 }

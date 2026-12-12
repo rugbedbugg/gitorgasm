@@ -28,6 +28,9 @@ type PurgeWebhookDeliveriesWorker struct {
 func (w *PurgeWebhookDeliveriesWorker) Work(ctx context.Context, _ *river.Job[queue.PurgeWebhookDeliveries]) error {
 	now := w.Now()
 	n, err := w.Maintenance.PurgeWebhookDeliveries(ctx, now.Add(-webhookProcessedRetention), now.Add(-webhookUnprocessedRetention))
+	if err != nil {
+		return err
+	}
 	w.Log.InfoContext(ctx, "purged webhook deliveries", "rows", n)
-	return err
+	return nil
 }

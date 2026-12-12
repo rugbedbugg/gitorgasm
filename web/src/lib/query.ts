@@ -32,6 +32,8 @@ export function createQueryKeys<K extends string>(entity: K) {
     lists: () => [entity, 'list'] as const,
     list: <F extends Record<string, unknown>>(filters?: F) => [entity, 'list', filters] as const,
     details: () => [entity, 'detail'] as const,
-    detail: (id: string | number) => [entity, 'detail', id] as const,
+    // Request inputs go after the id, so detail(id) alone still matches every variant for prefix reads.
+    detail: <P = never>(id: string | number, ...params: [] | [P]) =>
+      [entity, 'detail', id, ...params] as const,
   };
 }

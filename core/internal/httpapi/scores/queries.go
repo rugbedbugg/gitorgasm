@@ -66,17 +66,46 @@ func (s *Handler) Query(w http.ResponseWriter, r *http.Request, u *identity.Sess
 // It calculates and stores the snapshot when the current generation has none, then invokes load
 // inside the same verification transaction before any concurrent trim can evict it.
 func (s *Handler) ensureSnapshot(ctx context.Context, id, userID int64, decoded scoreQuery, load func(pgx.Tx, snapshotRef) error) error {
-	var ref snapshotRef
-	var input *scorer.Input
-	// A charge is kept only when a scorer process ran: a failed run still cost the slot.
-	var charge *scoreCharge
-	var ran bool
-	defer func() {
-		if charge != nil && !ran {
-			s.Runs.refund(charge)
+	run := &snapshotRun{}
+	defer run.close(s.Runs)
+	// Slots come before the snapshot transaction: waiting for one inside it would hold a pooled
+	// connection for the whole scorer wait. A busy runner ends the first attempt, the wait happens
+	// outside any transaction, and the second attempt uses the reservation.
+	err := s.snapshotAttempt(ctx, id, userID, decoded, run)
+	if errors.Is(err, errScorerSlotNeeded) {
+		run.reserved, err = s.Scorer.Reserve(ctx, id, userID)
+		if err == nil {
+			err = s.snapshotAttempt(ctx, id, userID, decoded, run)
 		}
-	}()
-	err := scorer.ReadOnlyUser(ctx, s.Pool, userID, id, scoreStatementLimit, func(tx pgx.Tx) error {
+	}
+	return s.finishSnapshot(ctx, id, userID, err, run, load)
+}
+
+// errScorerSlotNeeded ends a snapshot attempt that must score but found every slot taken.
+var errScorerSlotNeeded = errors.New("scorer slot needed")
+
+// snapshotRun carries one request's state across its snapshot attempts.
+type snapshotRun struct {
+	ref      snapshotRef
+	input    *scorer.Input
+	reserved *scorer.Reservation
+	// A charge is kept only when a scorer process ran: a failed run still cost the slot.
+	charge *scoreCharge
+	ran    bool
+}
+
+func (run *snapshotRun) close(runs *ScoreGuard) {
+	if run.input != nil {
+		_ = run.input.Close()
+	}
+	run.reserved.Release()
+	if run.charge != nil && !run.ran {
+		runs.refund(run.charge)
+	}
+}
+
+func (s *Handler) snapshotAttempt(ctx context.Context, id, userID int64, decoded scoreQuery, run *snapshotRun) error {
+	return scorer.ReadOnlyUser(ctx, s.Pool, userID, id, scoreStatementLimit, func(tx pgx.Tx) error {
 		state, err := scores.GetScoringState(ctx, tx, id, userID)
 		if err != nil {
 			return err
@@ -84,7 +113,7 @@ func (s *Handler) ensureSnapshot(ctx context.Context, id, userID int64, decoded 
 		if state.InputProvisional || state.Generation == 0 || state.ScoredGeneration != state.Generation || state.DataAsOf == nil {
 			return errScoresPending
 		}
-		ref.Generation = state.Generation
+		run.ref.Generation = state.Generation
 		effective := decoded
 		if _, explicit := decoded["rules"]; !explicit {
 			rules, err := scores.ActiveRules(ctx, tx, id, userID)
@@ -98,41 +127,51 @@ func (s *Handler) ensureSnapshot(ctx context.Context, id, userID int64, decoded 
 			}
 		}
 		anchored := effective.withAsOf(*state.DataAsOf)
-		ref.Period, err = resolvePeriod(anchored)
+		run.ref.Period, err = resolvePeriod(anchored)
 		if err != nil {
 			return err
 		}
 		query := anchored.encode()
 		if isDefaultPresetQuery(decoded) {
-			ref.Key = "default"
+			run.ref.Key = "default"
 		} else {
 			sum := sha256.Sum256(query)
-			ref.Key = hex.EncodeToString(sum[:])
+			run.ref.Key = hex.EncodeToString(sum[:])
 		}
-		exists, err := scores.SnapshotExists(ctx, tx, id, ref.Generation, userID, ref.Key)
+		exists, err := scores.SnapshotExists(ctx, tx, id, run.ref.Generation, userID, run.ref.Key)
 		if err != nil {
 			return err
 		}
 		if !exists {
-			reserved, retry, ok := s.Runs.allow(id, userID)
-			if !ok {
-				return &rateLimitedError{retry: retry}
+			if run.charge == nil {
+				reservedCharge, retry, ok := s.Runs.allow(id, userID)
+				if !ok {
+					return &rateLimitedError{retry: retry}
+				}
+				run.charge = reservedCharge
 			}
-			charge = reserved
+			if run.reserved == nil {
+				if run.reserved = s.Scorer.TryReserve(id, userID); run.reserved == nil {
+					return errScorerSlotNeeded
+				}
+			}
 			login, err := tenancy.InstallationLogin(ctx, tx, id, userID)
 			if err != nil {
 				return err
 			}
-			input, err = s.Scorer.PrepareUserInput(ctx, tx, id, userID, login, query)
+			run.input, err = s.Scorer.PrepareUserInput(ctx, tx, run.reserved, id, userID, login, query)
 			if err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-	if input != nil {
-		defer func() { _ = input.Close() }()
-	}
+}
+
+func (s *Handler) finishSnapshot(ctx context.Context, id, userID int64, err error, run *snapshotRun,
+	load func(pgx.Tx, snapshotRef) error,
+) error {
+	ref, input := run.ref, run.input
 	if errors.Is(err, errInvalidPeriod) {
 		err = scorer.ErrInvalidQuery
 	}
@@ -141,7 +180,7 @@ func (s *Handler) ensureSnapshot(ctx context.Context, id, userID int64, decoded 
 	}
 	var data []byte
 	if input != nil {
-		ran = true
+		run.ran = true
 		data, err = s.Scorer.Calculate(ctx, input)
 		if err != nil {
 			return err

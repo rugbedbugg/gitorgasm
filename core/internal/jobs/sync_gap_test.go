@@ -250,11 +250,13 @@ func TestReconcileRecoversAMissingOrOldCollectionWithoutLiftingTheSyncGap(t *tes
 		queued int
 		syncs  int
 	}{
-		{"no collection", func(t *testing.T, pool *pgxpool.Pool) {}, 1, 0},
+		{"no collection", func(t *testing.T, pool *pgxpool.Pool) { t.Helper() }, 1, 0},
 		{"older input version", func(t *testing.T, pool *pgxpool.Pool) {
+			t.Helper()
 			seedCollection(t, pool, instID, time.Hour, contributions.InputVersion-1)
 		}, 1, 0},
 		{"current collection", func(t *testing.T, pool *pgxpool.Pool) {
+			t.Helper()
 			seedCollection(t, pool, instID, time.Hour, contributions.InputVersion)
 		}, 0, 0},
 	} {

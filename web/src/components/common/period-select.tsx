@@ -1,18 +1,16 @@
 'use client';
 
-import { parseAsInteger, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { parseAsInteger, useQueryStates } from 'nuqs';
 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui';
 
-import { DEFAULT_PERIOD, PERIOD_OPTIONS, PERIOD_VALUES } from './period';
+import { periodParsers } from './pagination/url-state';
+import { DEFAULT_PERIOD, PERIOD_OPTIONS } from './period';
 import type { Period } from './types';
 
 export function usePeriod() {
   const [params, setParams] = useQueryStates(
-    {
-      period: parseAsStringLiteral(PERIOD_VALUES).withDefault(DEFAULT_PERIOD),
-      page: parseAsInteger,
-    },
+    { ...periodParsers, page: parseAsInteger },
     { history: 'replace' }
   );
   // A new window changes the row count, so the old page may not exist.

@@ -37,7 +37,7 @@ func testUpgradeFromVersion(t *testing.T, version int64) {
 		}
 		t.Skip("TEST_DATABASE_URL is not set; run make test")
 	}
-	ctx := context.Background()
+	ctx := t.Context()
 	admin, err := pgx.Connect(ctx, base)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func testUpgradeFromVersion(t *testing.T, version int64) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		cleanupCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 30*time.Second)
 		defer cancel()
 		if _, err := admin.Exec(cleanupCtx, "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
 			t.Errorf("drop test database: %v", err)

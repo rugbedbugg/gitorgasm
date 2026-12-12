@@ -37,6 +37,7 @@ func TestRepositorySearchLiteralSubstrings(t *testing.T) {
 		{name: "one hundred Unicode characters", query: strings.Repeat("界", 100), want: []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			h := h.with(t)
 			rec := h.do("GET", "/v1/organizations/acme/repositories?q="+url.QueryEscape(tc.query), session, nil, nil)
 			if rec.Code != 200 {
 				t.Fatalf("search = %d %s", rec.Code, rec.Body)
@@ -74,8 +75,10 @@ func TestRepositorySearchQueryValidation(t *testing.T) {
 		{name: "invalid UTF-8", query: "q=%FF"},
 		{name: "malformed escape", query: "q=%ZZ"},
 		{name: "semicolon", query: "q=api;other=x"},
+		{name: "query string over 4096 bytes", query: "q=api" + strings.Repeat("&", 4100)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			h := h.with(t)
 			rec := h.do("GET", "/v1/organizations/acme/repositories?"+tc.query, session, nil, nil)
 			if rec.Code != 400 || decode[adminError](t, rec).Error.Code != "invalid_query" {
 				t.Fatalf("invalid query = %d %s, want 400 invalid_query", rec.Code, rec.Body)

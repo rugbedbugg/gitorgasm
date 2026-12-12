@@ -35,7 +35,7 @@ func newFixture(t *testing.T) fixture {
 		VALUES (101, 11, 1, 'repo', 'acme/repo', false, false, false, now()),
 		(102, 11, 1, 'second', 'acme/second', false, false, false, now()),
 		(202, 22, 2, 'repo', 'other/repo', false, false, false, now())`)
-	if err := f.pool.QueryRow(context.Background(), `INSERT INTO users (github_id, login) VALUES (9, 'owner') RETURNING id`).Scan(&f.userID); err != nil {
+	if err := f.pool.QueryRow(t.Context(), `INSERT INTO users (github_id, login) VALUES (9, 'owner') RETURNING id`).Scan(&f.userID); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(t, `INSERT INTO user_installations (user_id, installation_id) VALUES ($1, 11)`, f.userID)
@@ -44,7 +44,7 @@ func newFixture(t *testing.T) fixture {
 
 func (f fixture) exec(t *testing.T, query string, args ...any) {
 	t.Helper()
-	if _, err := f.pool.Exec(context.Background(), query, args...); err != nil {
+	if _, err := f.pool.Exec(t.Context(), query, args...); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -52,9 +52,9 @@ func (f fixture) exec(t *testing.T, query string, args ...any) {
 func (f fixture) begin(t *testing.T, end time.Time) *contributions.ContributionRun {
 	t.Helper()
 	var run *contributions.ContributionRun
-	err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
+	err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
 		var err error
-		run, err = contributions.BeginContributionRun(context.Background(), tx, 11, end)
+		run, err = contributions.BeginContributionRun(t.Context(), tx, 11, end)
 		return err
 	})
 	if err != nil {
@@ -76,9 +76,9 @@ func (f fixture) open(ctx context.Context, at time.Time) (*contributions.Contrib
 func (f fixture) claim(t *testing.T, run *contributions.ContributionRun, repositoryID int64) contributions.RunRepository {
 	t.Helper()
 	var progress contributions.RunRepository
-	err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
+	err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
 		var err error
-		progress, err = contributions.ClaimRunRepository(context.Background(), tx, run, repositoryID)
+		progress, err = contributions.ClaimRunRepository(t.Context(), tx, run, repositoryID)
 		return err
 	})
 	if err != nil {
@@ -89,8 +89,8 @@ func (f fixture) claim(t *testing.T, run *contributions.ContributionRun, reposit
 
 func (f fixture) stage(t *testing.T, runID, repositoryID int64, page models.ContributionPage) {
 	t.Helper()
-	if err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
-		return contributions.StageContributionPage(context.Background(), tx, runID, repositoryID, page)
+	if err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
+		return contributions.StageContributionPage(t.Context(), tx, runID, repositoryID, page)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -99,9 +99,9 @@ func (f fixture) stage(t *testing.T, runID, repositoryID int64, page models.Cont
 func (f fixture) publish(t *testing.T, runID int64) int64 {
 	t.Helper()
 	var generation int64
-	if err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
+	if err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
 		var err error
-		generation, err = contributions.PublishContributionRun(context.Background(), tx, runID, 11)
+		generation, err = contributions.PublishContributionRun(t.Context(), tx, runID, 11)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -115,7 +115,7 @@ func contribution(id, kind, scope string, at time.Time) models.Contribution {
 
 func (f fixture) ids(t *testing.T) []string {
 	t.Helper()
-	rows, err := f.pool.Query(context.Background(), `SELECT event_id FROM contribution_events WHERE installation_id = 11 ORDER BY event_id`)
+	rows, err := f.pool.Query(t.Context(), `SELECT event_id FROM contribution_events WHERE installation_id = 11 ORDER BY event_id`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func (f fixture) ids(t *testing.T) []string {
 
 func TestVersionZeroSameDayBackfillsAndSkipsPreserveHistory(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	f.exec(t, `INSERT INTO scoring_state (installation_id, generation, input_version, last_ingested_at, data_as_of)
 		VALUES (11, 3, 0, $1, $1)`, sourceTime)
 	f.exec(t, `INSERT INTO repository_ingest_state (repository_id, ingested_until) VALUES (101, $1), (102, $1)`, sourceTime)
@@ -188,7 +188,7 @@ func TestVersionZeroSameDayBackfillsAndSkipsPreserveHistory(t *testing.T) {
 
 func TestNestedCheckpointEventsAndCommitFactsAreAtomic(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	run := f.begin(t, sourceTime)
 	f.claim(t, run, 101)
 	cursor := models.ContributionCursor{Phase: models.PhasePulls, Next: "https://api.github.com/repos/acme/repo/pulls?page=2", ItemID: "7", NestedStep: "timeline", NestedURL: "https://api.github.com/repos/acme/repo/issues/7/timeline?page=3", NestedState: json.RawMessage(`{"hasLinkedIssue":true}`)}
@@ -236,7 +236,7 @@ func TestNestedCheckpointEventsAndCommitFactsAreAtomic(t *testing.T) {
 
 func TestCompleteKindsMetadataOrderingAndRollupRemoval(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	f.exec(t, `INSERT INTO scoring_state (installation_id, generation, input_version, last_ingested_at, data_as_of) VALUES (11, 1, $2, $1, $1)`, sourceTime, contributions.InputVersion)
 	f.exec(t, `INSERT INTO contribution_events (installation_id, repository_id, event_id, user_id, user_login, kind, occurred_at, is_bot, source_scope)
 		VALUES (11, 101, 'deleted-comment', 1001, 'alice', 'comment', $1, false, 'comment:9'),
@@ -308,7 +308,7 @@ func TestCompleteKindsMetadataOrderingAndRollupRemoval(t *testing.T) {
 
 func TestFullHistoryPublishesAllRealKindsAndPreservesWatermarkOverlap(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	run := f.begin(t, sourceTime)
 	kinds := []string{"commit", "pr_open", "pr_merge", "pr_close_no_merge", "review", "review_comment", "comment", "issue_open", "issue_close"}
 	var events []models.Contribution

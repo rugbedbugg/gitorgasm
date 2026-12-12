@@ -1,7 +1,6 @@
 package db_test
 
 import (
-	"context"
 	"os"
 	"testing"
 
@@ -14,7 +13,7 @@ import (
 
 func TestRuntimeLoginsCannotEscalateOrRotateAcrossTenants(t *testing.T) {
 	owner := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, tc := range []struct {
 		role string
 		pool *pgxpool.Pool
@@ -58,7 +57,7 @@ func TestRuntimeLoginsCannotEscalateOrRotateAcrossTenants(t *testing.T) {
 
 func TestProvisionRolesSupportsExistingCluster(t *testing.T) {
 	owner := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	admin, err := pgx.Connect(ctx, os.Getenv("TEST_DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)

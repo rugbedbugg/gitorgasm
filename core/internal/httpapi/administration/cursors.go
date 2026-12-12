@@ -6,10 +6,10 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/url"
 	"regexp"
-	"slices"
 	"strings"
+
+	urlquery "github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/query"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/response"
 )
@@ -30,17 +30,10 @@ type cursor struct {
 }
 
 func validateQuery(w http.ResponseWriter, r *http.Request, allowed ...string) bool {
-	q, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(r.URL.RawQuery) > 4096 {
+	q, err := urlquery.Allowed(r.URL.RawQuery, allowed...)
+	if err != nil || q.Has("cursor") && q.Get("cursor") == "" {
 		response.Error(w, r, http.StatusBadRequest, "invalid_request", "invalid query parameters")
 		return false
-	}
-	for key, values := range q {
-		known := slices.Contains(allowed, key)
-		if !known || len(values) != 1 || (key == "cursor" && values[0] == "") {
-			response.Error(w, r, http.StatusBadRequest, "invalid_request", "invalid query parameters")
-			return false
-		}
 	}
 	return true
 }

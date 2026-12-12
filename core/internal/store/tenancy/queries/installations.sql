@@ -75,3 +75,8 @@ SELECT i.github_id, a.login FROM accounts a JOIN installations i ON i.account_id
 WHERE lower(a.login) = lower(sqlc.arg(login)::text) AND a.type = 'Organization'
 	AND i.deleted_at IS NULL AND i.suspended_at IS NULL
 ORDER BY i.github_id DESC LIMIT 1;
+
+-- name: SuspendInstallation :exec
+-- A suspension webhook only narrows access: it never clears deleted_at, and a sync re-reads GitHub for the rest.
+UPDATE installations SET suspended_at = coalesce(suspended_at, sqlc.arg(suspended_at)::timestamptz), updated_at = now()
+WHERE github_id = sqlc.arg(installation_id)::bigint AND deleted_at IS NULL;

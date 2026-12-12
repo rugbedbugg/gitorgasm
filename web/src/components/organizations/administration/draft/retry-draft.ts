@@ -21,6 +21,10 @@ export function draftFromPlan(operation: Operation): Draft | null {
   const id = invitation ? Number(invitation.target_ref) : null;
   if (operation.kind === 'invitation_cancellation' && (!id || !Number.isSafeInteger(id)))
     return null;
+  const teamKind = operation.kind === 'team_update' || operation.kind === 'team_delete';
+  // Team edits store no slug, so the team comes from the first result; without one there is no draft.
+  const teamRef = operation.team_slug ?? (teamKind ? operation.results[0]?.target_ref : undefined);
+  if (teamKind && !teamRef) return null;
   return {
     kind: operation.kind,
     people: operation.results.flatMap(result =>
@@ -28,13 +32,7 @@ export function draftFromPlan(operation: Operation): Draft | null {
         ? []
         : [{ login: result.login, key: result.login.toLowerCase(), id: null, member: false }]
     ),
-    team:
-      operation.team_slug || operation.kind === 'team_update' || operation.kind === 'team_delete'
-        ? {
-            slug: operation.team_slug ?? operation.results[0].target_ref,
-            name: operation.team_slug ?? operation.results[0].target_ref,
-          }
-        : null,
+    team: teamRef ? { slug: teamRef, name: teamRef } : null,
     role: operation.role,
     payload: operation.payload,
     invitation: id ? { id, invitee_login: invitation?.login ?? null } : null,

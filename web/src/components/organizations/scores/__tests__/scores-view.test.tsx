@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '@/api';
 import { boardFor, daily } from '@/test/fixtures/scores';
+import { unhandled } from '@/test/unhandled';
 
 import { ScoresView } from '../scores-view';
 
@@ -34,6 +35,7 @@ describe('ScoresView', () => {
     let scoreCalls = 0;
     vi.spyOn(api, 'request').mockImplementation(async config => {
       if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
       if (++scoreCalls === 1) throw new ApiError({ message: 'Bad gateway', status: 502 });
       return retried.promise;
     });
@@ -48,6 +50,7 @@ describe('ScoresView', () => {
   it('keeps the score-specific copy when the organization has not been scored', async () => {
     vi.spyOn(api, 'request').mockImplementation(async config => {
       if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
       throw new ApiError({ message: 'raw upstream', code: 'scores_pending', status: 503 });
     });
     renderScores();
@@ -60,6 +63,7 @@ describe('ScoresView', () => {
   it('classifies transport failures with the shared panel', async () => {
     vi.spyOn(api, 'request').mockImplementation(async config => {
       if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
       throw new ApiError({
         message: 'secret gateway detail',
         code: 'ERR_BAD_RESPONSE',
@@ -76,6 +80,7 @@ describe('ScoresView', () => {
   it('offers access recovery when scores are denied', async () => {
     vi.spyOn(api, 'request').mockImplementation(async config => {
       if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
       throw new ApiError({ message: 'raw', status: 404 });
     });
     renderScores();
@@ -93,7 +98,8 @@ describe('ScoresView', () => {
         if (++presetCalls === 1) throw new Error('database password leaked');
         return { data: { data: [] } };
       }
-      return { data: daily };
+      if (config.url?.endsWith('/scores')) return { data: daily };
+      return unhandled(config);
     });
     renderScores();
     const user = userEvent.setup();
@@ -114,7 +120,8 @@ describe('ScoresView', () => {
     vi.spyOn(api, 'request').mockImplementation(async config => {
       if (config.url?.endsWith('/presets')) return { data: { data: [] } };
       if (config.url?.endsWith('/query')) throw new Error('socket hang up 10.0.0.7');
-      return { data: daily };
+      if (config.url?.endsWith('/scores')) return { data: daily };
+      return unhandled(config);
     });
     renderScores();
     await screen.findByRole('link', { name: 'alice' });
@@ -130,11 +137,12 @@ describe('ScoresView', () => {
   });
 
   it('exposes all boards, stable contributor links, details, and no nonowner mutations', async () => {
-    vi.spyOn(api, 'request').mockImplementation(async config => ({
-      data: config.url?.endsWith('/presets')
-        ? { data: [] }
-        : boardFor((config.params as { view?: string } | undefined)?.view),
-    }));
+    vi.spyOn(api, 'request').mockImplementation(async config => {
+      if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
+      return { data: boardFor((config.params as { view?: string } | undefined)?.view) };
+    });
     renderScores();
     expect(await screen.findByRole('link', { name: 'alice' })).toHaveAttribute(
       'href',
@@ -165,7 +173,8 @@ describe('ScoresView', () => {
       if (config.url?.endsWith('/presets')) return Promise.resolve({ data: { data: [] } });
       if (config.url?.endsWith('/query'))
         return ++calculations === 1 ? Promise.resolve({ data: custom }) : pending.promise;
-      return Promise.resolve({ data: daily });
+      if (config.url?.endsWith('/scores')) return Promise.resolve({ data: daily });
+      return unhandled(config);
     });
     renderScores();
     await screen.findByRole('link', { name: 'alice' });
@@ -190,7 +199,8 @@ describe('ScoresView', () => {
     vi.spyOn(api, 'request').mockImplementation(config => {
       if (config.url?.endsWith('/presets')) return Promise.resolve({ data: { data: [] } });
       if (config.url?.endsWith('/query')) return calculation.promise;
-      return Promise.resolve({ data: daily });
+      if (config.url?.endsWith('/scores')) return Promise.resolve({ data: daily });
+      return unhandled(config);
     });
     renderScores();
     await screen.findByRole('link', { name: 'alice' });
@@ -218,6 +228,8 @@ describe('ScoresView', () => {
       if (config.url?.endsWith('/presets')) return { data: { data: [] } };
       if (config.url?.endsWith('/export'))
         throw new ApiError({ message: 'busy', code: 'scores_busy', status: 503 });
+      // A filtered board is calculated by POST /scores/query and answers in the board's shape.
+      if (!/\/scores(\/query)?$/.test(config.url ?? '')) return unhandled(config);
       return { data: boardFor((config.params as { view?: string } | undefined)?.view) };
     });
     renderScores();

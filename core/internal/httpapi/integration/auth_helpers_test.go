@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"net/http"
@@ -63,7 +62,7 @@ func completeOAuth(t *testing.T, h *harness, cookie *http.Cookie, state, session
 func assertAuthRows(t *testing.T, h *harness, sessions, grants, jobs int) {
 	t.Helper()
 	var gotSessions, gotGrants, gotJobs int
-	err := h.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM sessions), (SELECT count(*) FROM user_installations), (SELECT count(*) FROM river_job WHERE kind = 'sync_installation')`).Scan(&gotSessions, &gotGrants, &gotJobs)
+	err := h.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM sessions), (SELECT count(*) FROM user_installations), (SELECT count(*) FROM river_job WHERE kind = 'sync_installation')`).Scan(&gotSessions, &gotGrants, &gotJobs)
 	if err != nil || gotSessions != sessions || gotGrants != grants || gotJobs != jobs {
 		t.Fatalf("sessions/grants/jobs = %d/%d/%d (%v), want %d/%d/%d", gotSessions, gotGrants, gotJobs, err, sessions, grants, jobs)
 	}

@@ -2,6 +2,7 @@ package administration
 
 import (
 	"context"
+	"errors"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/administration"
 	"github.com/upayanmazumder/gitorgasm/core/internal/github"
@@ -41,7 +42,7 @@ func (w *Worker) precheckMember(ctx context.Context, op *adminstore.Execution, a
 		p.prediction = terminal("succeeded", "member_removed")
 	case administration.KindOrganizationRole:
 		if op.Role == nil {
-			return p, targetOutcome{}, errExecution
+			return p, targetOutcome{}, failed(errors.New("role change has no role"))
 		}
 		if m == nil || m.State != "active" {
 			return p, terminal("failed", "active_member_required"), nil

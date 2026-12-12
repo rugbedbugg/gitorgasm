@@ -29,7 +29,7 @@ export function contributorQueryOptions(
   const url = contributorPath(login, userID);
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- the key holds every request input; the transport only picks the origin
   return queryOptions({
-    queryKey: [...contributorKeys.detail(url), range, page, perPage] as const,
+    queryKey: contributorKeys.detail(url, { ...range, page, perPage }),
     queryFn: ({ signal }) =>
       request({
         url,

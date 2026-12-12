@@ -18,6 +18,8 @@ linters:
     - rowserrcheck
     - sloglint
     - sqlclosecheck
+    - thelper
+    - tparallel
     - unconvert
     - usestdlibvars
     - usetesting
@@ -26,6 +28,15 @@ linters:
       default-signifies-exhaustive: true
     sloglint:
       no-mixed-args: true
+    thelper:
+      # Helpers keep the t name used across the code base; only the t.Helper call is required.
+      test: { name: false, begin: true }
+      benchmark: { name: false, begin: true }
+      tb: { name: false, begin: true }
+      fuzz: { name: false, begin: true }
+    usetesting:
+      context-background: true
+      context-todo: true
     gosec:
       excludes:
         - G104 # unchecked errors are already covered by errcheck

@@ -37,7 +37,7 @@ func (h *Handler) Events(w http.ResponseWriter, r *http.Request, u *identity.Ses
 		response.Error(w, r, http.StatusNotFound, "operation_not_found", "operation not found")
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), receiptEventsTiming.lifetime)
+	ctx, cancel := streamContext(r.Context(), h.Draining, receiptEventsTiming.lifetime)
 	defer cancel()
 	r = r.WithContext(ctx)
 	access := h.authorize(w, r, u, true)
@@ -78,6 +78,20 @@ func (h *Handler) Events(w http.ResponseWriter, r *http.Request, u *identity.Ses
 			current.AccountID == access.AccountID && current.Actor.GitHubID == access.Actor.GitHubID
 	}
 	streamReceipt(ctx, w, initial, load, check, receiptEventsTiming)
+}
+
+// streamContext ends a receipt stream at its lifetime or when the server starts draining, because
+// http.Server.Shutdown waits for open streams and never cancels them itself.
+func streamContext(parent, draining context.Context, lifetime time.Duration) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(parent, lifetime)
+	if draining == nil {
+		return ctx, cancel
+	}
+	stop := context.AfterFunc(draining, cancel)
+	return ctx, func() {
+		stop()
+		cancel()
+	}
 }
 
 // All receipt and authorization queries finish before the loop waits or writes to the client.

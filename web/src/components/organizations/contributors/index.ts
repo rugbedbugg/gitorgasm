@@ -1,2 +1,2 @@
 export { ContributorView } from './contributor-view';
-export { contributorQueryOptions } from './data/contributor-query';
+export { contributorQueryOptions, heatmapQueryOptions } from './data/contributor-query';

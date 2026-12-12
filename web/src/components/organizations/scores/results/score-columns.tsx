@@ -31,6 +31,8 @@ function Name({ login, row, mode }: { login: string; row: ScoreRow; mode: OrgMod
           <Link
             className="underline underline-offset-4"
             href={routes.org(login).contributor(row.userId)}
+            // Each row prefetch would be a dynamic server render; rows load on click instead.
+            prefetch={false}
           >
             {rowName(row)}
           </Link>

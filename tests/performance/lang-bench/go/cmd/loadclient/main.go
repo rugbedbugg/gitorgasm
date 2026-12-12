@@ -32,8 +32,8 @@ func main() {
 			fmt.Fprintf(os.Stderr, "request %d: %v\n", i, err)
 			os.Exit(1)
 		}
-		io.Copy(io.Discard, resp.Body)
-		resp.Body.Close()
+		_, _ = io.Copy(io.Discard, resp.Body)
+		_ = resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			fmt.Fprintf(os.Stderr, "request %d: status %d\n", i, resp.StatusCode)
 			os.Exit(1)

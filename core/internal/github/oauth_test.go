@@ -1,7 +1,6 @@
 package github
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -34,7 +33,7 @@ func TestRefreshUserTokenUsesWebOriginAndRotatedExpiries(t *testing.T) {
 	defer server.Close()
 	client := New(&config.GitHub{WebBaseURL: server.URL, APIBaseURL: "http://unused.invalid", ClientID: "client", ClientSecret: "secret", RequestTimeout: time.Second})
 	client.now = func() time.Time { return now }
-	token, err := client.RefreshUserToken(context.Background(), "old-refresh")
+	token, err := client.RefreshUserToken(t.Context(), "old-refresh")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +65,7 @@ func TestOAuthErrorsDoNotLeakResponseCredentials(t *testing.T) {
 			}))
 			defer server.Close()
 			client := New(&config.GitHub{WebBaseURL: server.URL, RequestTimeout: time.Second})
-			_, err := client.RefreshUserToken(context.Background(), "private-token")
+			_, err := client.RefreshUserToken(t.Context(), "private-token")
 			var api *APIError
 			if !errors.As(err, &api) || api.Kind != tc.kind || api.OAuthCode != tc.code || strings.Contains(err.Error(), "private-token") {
 				t.Fatalf("unsafe or misclassified error: %v", err)

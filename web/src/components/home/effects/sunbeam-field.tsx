@@ -7,10 +7,7 @@ import { useTheme } from 'next-themes';
 import styles from './effects.module.css';
 import { useFieldEffects } from './use-field-effects';
 
-const LightRays = dynamic(
-  () => import('@/components/react-bits').then(module => module.LightRays),
-  { ssr: false }
-);
+const LightRays = dynamic(() => import('@/components/react-bits/light-rays'), { ssr: false });
 
 export function SunbeamField() {
   const fieldRef = useRef<HTMLDivElement>(null);

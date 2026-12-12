@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/csv"
 	"encoding/json"
 	"net/http"
@@ -24,7 +23,7 @@ func TestScoreCSVUsesSameQueryAndNeutralizesTextNotNumbers(t *testing.T) {
 		INSERT INTO contribution_events(installation_id,repository_id,event_id,user_id,user_login,kind,occurred_at,is_bot,source_scope)
 		VALUES(10,10000,'unmerged',7,'alice','pr_close_no_merge',now()-interval '1 hour',false,'pull:5');
 		UPDATE scoring_state SET generation=2 WHERE installation_id=10;`)
-	if err := (&scoring.Worker{Pool: h.worker, Scorer: testScorer()}).Work(context.Background(), &river.Job[queue.ScoreOrganization]{Args: queue.ScoreOrganization{InstallationID: 10, Generation: 2}}); err != nil {
+	if err := (&scoring.Worker{Pool: h.worker, Scorer: testScorer()}).Work(t.Context(), &river.Job[queue.ScoreOrganization]{Args: queue.ScoreOrganization{InstallationID: 10, Generation: 2}}); err != nil {
 		t.Fatal(err)
 	}
 	var rules map[string]any
@@ -46,6 +45,7 @@ func TestScoreCSVUsesSameQueryAndNeutralizesTextNotNumbers(t *testing.T) {
 	}
 	for _, view := range []string{"contributors", "repositories", "teams"} {
 		t.Run(view, func(t *testing.T) {
+			h := h.with(t)
 			rec := h.do("POST", "/v1/organizations/acme/scores/export?view="+view, alice, body, map[string]string{"Origin": appOrigin})
 			if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "text/csv; charset=utf-8" || rec.Header().Get("Content-Disposition") != `attachment; filename="gitorgasm-`+view+`.csv"` {
 				t.Fatalf("export=%d headers=%v body=%s", rec.Code, rec.Header(), rec.Body)
@@ -95,7 +95,7 @@ func TestScoreCSVExportsEverySelectedContributorBeyondOneThousand(t *testing.T) 
 	h.exec(`INSERT INTO contribution_events(installation_id,repository_id,event_id,user_id,user_login,kind,occurred_at,is_bot,source_scope)
 		SELECT 10,10000,'commit-'||id,id,'user-'||id,'commit','2026-10-01T12:00:00Z',false,'commits' FROM generate_series(1000,2000)id;
 		INSERT INTO scoring_state(installation_id,generation,input_version,last_ingested_at,data_as_of) VALUES(10,1,3,'2026-10-02T00:00:00Z','2026-10-02T00:00:00Z');`)
-	if err := (&scoring.Worker{Pool: h.worker, Scorer: testScorer()}).Work(context.Background(), &river.Job[queue.ScoreOrganization]{Args: queue.ScoreOrganization{InstallationID: 10, Generation: 1}}); err != nil {
+	if err := (&scoring.Worker{Pool: h.worker, Scorer: testScorer()}).Work(t.Context(), &river.Job[queue.ScoreOrganization]{Args: queue.ScoreOrganization{InstallationID: 10, Generation: 1}}); err != nil {
 		t.Fatal(err)
 	}
 	rec := h.do("POST", "/v1/organizations/acme/scores/export", session, []byte(`{}`), map[string]string{"Origin": appOrigin})

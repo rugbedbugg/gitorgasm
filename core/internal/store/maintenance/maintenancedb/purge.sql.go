@@ -10,30 +10,6 @@ import (
 	"time"
 )
 
-const activeInstallationIDs = `-- name: ActiveInstallationIDs :many
-SELECT github_id FROM installations WHERE deleted_at IS NULL AND suspended_at IS NULL ORDER BY github_id
-`
-
-func (q *Queries) ActiveInstallationIDs(ctx context.Context, db DBTX) ([]int64, error) {
-	rows, err := db.Query(ctx, activeInstallationIDs)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []int64{}
-	for rows.Next() {
-		var github_id int64
-		if err := rows.Scan(&github_id); err != nil {
-			return nil, err
-		}
-		items = append(items, github_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const installationSyncFreshness = `-- name: InstallationSyncFreshness :one
 SELECT min(s.last_succeeded_at) AS oldest_success,
        min(coalesce(s.last_succeeded_at, i.created_at)) AS oldest_anchor,
@@ -55,6 +31,36 @@ func (q *Queries) InstallationSyncFreshness(ctx context.Context, db DBTX) (Insta
 	var i InstallationSyncFreshnessRow
 	err := row.Scan(&i.OldestSuccess, &i.OldestAnchor, &i.NeverSynced)
 	return i, err
+}
+
+const liveInstallations = `-- name: LiveInstallations :many
+SELECT github_id, (suspended_at IS NOT NULL)::boolean AS suspended FROM installations WHERE deleted_at IS NULL ORDER BY github_id
+`
+
+type LiveInstallationsRow struct {
+	GithubID  int64
+	Suspended bool
+}
+
+// Suspended installations stay listed: only a live GitHub read can lift a stored suspension.
+func (q *Queries) LiveInstallations(ctx context.Context, db DBTX) ([]LiveInstallationsRow, error) {
+	rows, err := db.Query(ctx, liveInstallations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LiveInstallationsRow{}
+	for rows.Next() {
+		var i LiveInstallationsRow
+		if err := rows.Scan(&i.GithubID, &i.Suspended); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const purgeExpiredSessions = `-- name: PurgeExpiredSessions :execrows

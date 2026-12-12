@@ -1,7 +1,6 @@
 package people_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"testing"
@@ -37,7 +36,7 @@ func newDirectoryFixture(t *testing.T) directoryFixture {
 	f.exec(t, `INSERT INTO teams (installation_id, github_id, slug, name, privacy) VALUES (22, 2002, 'other-team', 'Other Team', 'closed');
 		INSERT INTO organization_members (installation_id, github_user_id, login, role) VALUES (22, 200, 'other-member', 'member');
 		INSERT INTO team_repositories (installation_id, team_id, repository_id) VALUES (22, 2002, 202)`)
-	if err := f.pool.QueryRow(context.Background(), `INSERT INTO users (github_id, login) VALUES (9, 'owner') RETURNING id`).Scan(&f.actor); err != nil {
+	if err := f.pool.QueryRow(t.Context(), `INSERT INTO users (github_id, login) VALUES (9, 'owner') RETURNING id`).Scan(&f.actor); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(t, `INSERT INTO user_installations (user_id, installation_id) VALUES ($1, 11)`, f.actor)
@@ -46,7 +45,7 @@ func newDirectoryFixture(t *testing.T) directoryFixture {
 
 func (f directoryFixture) exec(t *testing.T, sql string, args ...any) {
 	t.Helper()
-	if _, err := f.pool.Exec(context.Background(), sql, args...); err != nil {
+	if _, err := f.pool.Exec(t.Context(), sql, args...); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -54,9 +53,9 @@ func (f directoryFixture) exec(t *testing.T, sql string, args ...any) {
 func (f directoryFixture) start(t *testing.T) people.Run {
 	t.Helper()
 	var run people.Run
-	err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
+	err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
 		var err error
-		run, err = people.StartRun(context.Background(), tx, 11, directoryTime)
+		run, err = people.StartRun(t.Context(), tx, 11, directoryTime)
 		return err
 	})
 	if err != nil {
@@ -67,8 +66,8 @@ func (f directoryFixture) start(t *testing.T) people.Run {
 
 func (f directoryFixture) stage(t *testing.T, runID int64, resource string, parent int64, page int, rows any, next people.Cursor) {
 	t.Helper()
-	if err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
-		return people.StagePage(context.Background(), tx, runID, resource, parent, page, rows, next)
+	if err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
+		return people.StagePage(t.Context(), tx, runID, resource, parent, page, rows, next)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -77,9 +76,9 @@ func (f directoryFixture) stage(t *testing.T, runID int64, resource string, pare
 func (f directoryFixture) publish(t *testing.T, runID int64) int64 {
 	t.Helper()
 	var generation int64
-	err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
+	err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
 		var err error
-		generation, err = people.Publish(context.Background(), tx, 11, runID, directoryTime.Add(time.Minute))
+		generation, err = people.Publish(t.Context(), tx, 11, runID, directoryTime.Add(time.Minute))
 		return err
 	})
 	if err != nil {
@@ -116,7 +115,7 @@ func (f directoryFixture) finish(t *testing.T, runID int64, members []people.Mem
 func TestStartRunReplacesRunOlderThanResumeLimit(t *testing.T) {
 	f := newDirectoryFixture(t)
 	var staleID int64
-	if err := f.pool.QueryRow(context.Background(), `INSERT INTO people_sync_runs (installation_id, started_at)
+	if err := f.pool.QueryRow(t.Context(), `INSERT INTO people_sync_runs (installation_id, started_at)
 		VALUES (11, $1) RETURNING id`, directoryTime.Add(-48*time.Hour)).Scan(&staleID); err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +124,7 @@ func TestStartRunReplacesRunOlderThanResumeLimit(t *testing.T) {
 		t.Fatalf("StartRun resumed the pruned run %d", staleID)
 	}
 	var n int
-	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM people_sync_runs WHERE installation_id = 11 AND id = $1`, run.ID).Scan(&n); err != nil || n != 1 {
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM people_sync_runs WHERE installation_id = 11 AND id = $1`, run.ID).Scan(&n); err != nil || n != 1 {
 		t.Fatalf("returned run %d exists %d times (%v)", run.ID, n, err)
 	}
 	f.stage(t, run.ID, people.ResourceTeams, 0, 1, directoryTeams(), people.Cursor{Resource: people.ResourceMembers, PageNumber: 1})
@@ -133,7 +132,7 @@ func TestStartRunReplacesRunOlderThanResumeLimit(t *testing.T) {
 
 func TestPublishPreservesDirectoryOnFailureAndResumesIdempotently(t *testing.T) {
 	f := newDirectoryFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	members := []people.Member{{ID: 1, Login: "alice", Role: "member"}, {ID: 2, Login: "bob", Role: "admin"}}
 	run := f.start(t)
 	f.stage(t, run.ID, people.ResourceTeams, 0, 1, directoryTeams(), people.Cursor{Resource: people.ResourceMembers, PageNumber: 1})
@@ -274,14 +273,14 @@ func TestPublishCanonicalDigestTracksMembershipAndEmptyRemovedTeams(t *testing.T
 		t.Fatalf("all teams removed generation = %d", got)
 	}
 	var remaining int
-	if err := f.pool.QueryRow(context.Background(), `SELECT count(*) FROM teams WHERE installation_id = 11`).Scan(&remaining); err != nil || remaining != 0 {
+	if err := f.pool.QueryRow(t.Context(), `SELECT count(*) FROM teams WHERE installation_id = 11`).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatalf("removed teams remain: %d, %v", remaining, err)
 	}
 }
 
 func TestDirectoryReadsRequireGrantAndPageByLogin(t *testing.T) {
 	f := newDirectoryFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	if _, err := people.State(ctx, f.pool, f.actor, 22); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("foreign freshness = %v", err)
 	}
@@ -362,7 +361,7 @@ func TestPublishTracksEmptyTeamRepositoryRestrictionsWithoutScoringGenerationZer
 			}
 			if tc.want == 0 {
 				var generation int64
-				if err := f.pool.QueryRow(context.Background(), `SELECT generation FROM scoring_state WHERE installation_id = 11`).Scan(&generation); err != nil || generation != 0 {
+				if err := f.pool.QueryRow(t.Context(), `SELECT generation FROM scoring_state WHERE installation_id = 11`).Scan(&generation); err != nil || generation != 0 {
 					t.Fatalf("directory scored generation zero: %d, %v", generation, err)
 				}
 				f.exec(t, `UPDATE scoring_state SET generation = 1 WHERE installation_id = 11`)

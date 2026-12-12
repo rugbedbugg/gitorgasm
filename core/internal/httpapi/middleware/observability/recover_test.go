@@ -42,7 +42,8 @@ func TestRecoverer(t *testing.T) {
 	if err := json.Unmarshal(logs.Bytes(), &entry); err != nil {
 		t.Fatal(err)
 	}
-	if entry["level"] != "ERROR" || entry["value"] != "private panic" || entry["stack"] == "" {
+	if entry["level"] != "ERROR" || entry["value"] != "private panic" || entry["stack"] == "" ||
+		entry["request_id"] != "request-123" {
 		t.Fatalf("panic was not logged with its value and stack: %v", entry)
 	}
 }
@@ -66,5 +67,24 @@ func TestRecovererPreservesAbort(t *testing.T) {
 			}()
 			h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
 		})
+	}
+}
+
+func TestRecovererInsideAccessLogRecordsThePanic(t *testing.T) {
+	var logs bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&logs, nil))
+	h := observability.AccessLog(log, observability.Recoverer(log, http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		panic("boom")
+	})))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/x", nil))
+	var access map[string]any
+	for line := range strings.Lines(logs.String()) {
+		var entry map[string]any
+		if json.Unmarshal([]byte(line), &entry) == nil && entry["msg"] == "request" {
+			access = entry
+		}
+	}
+	if access == nil || access["status"] != float64(http.StatusInternalServerError) {
+		t.Fatalf("no access line with status 500 for a panic: %s", logs.String())
 	}
 }

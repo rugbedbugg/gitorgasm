@@ -3,6 +3,7 @@ package administration
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/administration"
@@ -13,7 +14,7 @@ import (
 
 func (w *Worker) precheckTeamMembership(ctx context.Context, op *adminstore.Execution, access *administration.Access, p preparedTarget) (preparedTarget, targetOutcome, error) {
 	if op.TeamSlug == nil {
-		return p, targetOutcome{}, errExecution
+		return p, targetOutcome{}, failed(errors.New("team operation has no team"))
 	}
 	team, err := w.GitHub.OrganizationTeam(ctx, access.Token, access.Organization, *op.TeamSlug)
 	if err != nil {
@@ -77,7 +78,7 @@ func (w *Worker) precheckTeam(ctx context.Context, op *adminstore.Execution, acc
 	}
 	var payload administration.TeamPayload
 	if json.Unmarshal(op.Payload, &payload) != nil {
-		return p, targetOutcome{}, errExecution
+		return p, targetOutcome{}, failed(errors.New("invalid team payload"))
 	}
 	p.changes = models.TeamChanges{Name: payload.Name, Description: payload.Description, Privacy: payload.Privacy}
 	if payload.Name != nil {

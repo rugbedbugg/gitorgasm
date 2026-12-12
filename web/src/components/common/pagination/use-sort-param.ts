@@ -1,10 +1,9 @@
 'use client';
 
-import { parseAsInteger, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { parseAsInteger, useQueryStates } from 'nuqs';
 
 import type { SortOrder } from '../data-table-types';
-
-const ORDERS = ['asc', 'desc'] as const satisfies readonly SortOrder[];
+import { sortParsers } from './url-state';
 
 // A new sort starts again at page one, since the old page number points at different rows.
 export function useSortParam<K extends string>(
@@ -12,11 +11,7 @@ export function useSortParam<K extends string>(
   fallback: { key: K; order: SortOrder }
 ) {
   const [params, setParams] = useQueryStates(
-    {
-      sort: parseAsStringLiteral(keys).withDefault(fallback.key),
-      order: parseAsStringLiteral(ORDERS).withDefault(fallback.order),
-      page: parseAsInteger,
-    },
+    { ...sortParsers(keys, fallback), page: parseAsInteger },
     { history: 'replace' }
   );
   return {

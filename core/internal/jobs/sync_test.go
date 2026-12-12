@@ -38,7 +38,7 @@ func TestSyncMirrorsRepositoriesAndTombstonesRemoved(t *testing.T) {
 	}
 	var seen int
 	var lastErr *string
-	if err := pool.QueryRow(context.Background(), `SELECT repositories_seen, last_error FROM sync_state WHERE installation_id = $1`, instID).Scan(&seen, &lastErr); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT repositories_seen, last_error FROM sync_state WHERE installation_id = $1`, instID).Scan(&seen, &lastErr); err != nil {
 		t.Fatal(err)
 	}
 	if seen != 3 || lastErr != nil {
@@ -72,7 +72,9 @@ func TestSyncSnoozesOnRateLimitWithoutTombstoning(t *testing.T) {
 		t.Fatalf("active repos = %v", got)
 	}
 	var lastErr *string
-	_ = pool.QueryRow(context.Background(), `SELECT last_error FROM sync_state WHERE installation_id = $1`, instID).Scan(&lastErr)
+	if err := pool.QueryRow(t.Context(), `SELECT last_error FROM sync_state WHERE installation_id = $1`, instID).Scan(&lastErr); err != nil {
+		t.Fatal(err)
+	}
 	if lastErr == nil || *lastErr != "github_rate_limited" {
 		t.Fatalf("last_error = %v", lastErr)
 	}
@@ -128,7 +130,7 @@ func TestSyncDropsPublicSnapshotWhenLaterPageFails(t *testing.T) {
 func TestConcurrentSyncOfSameInstallationIsDeferred(t *testing.T) {
 	f := &fakeGitHub{}
 	pool, gh := setup(t, f)
-	ctx := context.Background()
+	ctx := t.Context()
 	holder, err := pool.Acquire(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +161,7 @@ func TestSyncMarksUninstalledInstallationDeleted(t *testing.T) {
 		t.Fatalf("sync: %v", err)
 	}
 	var active int
-	err := pool.QueryRow(context.Background(), `SELECT count(*) FROM installations WHERE deleted_at IS NULL AND suspended_at IS NULL`).Scan(&active)
+	err := pool.QueryRow(t.Context(), `SELECT count(*) FROM installations WHERE deleted_at IS NULL AND suspended_at IS NULL`).Scan(&active)
 	if err != nil || active != 0 {
 		t.Fatalf("active installations = %d (%v), want none", active, err)
 	}

@@ -2,6 +2,7 @@
 package httpapi
 
 import (
+	"context"
 	"log/slog"
 	"net/http"
 	"time"
@@ -34,15 +35,18 @@ type Server struct {
 	Log        *slog.Logger
 	Scorer     *scorer.Runner
 	Now        func() time.Time
+	// Draining is cancelled when shutdown starts so long-lived streams stop holding the drain open.
+	Draining context.Context
 }
 
 // Handler returns the routed and instrumented handler.
 func (s *Server) Handler() http.Handler {
 	var h http.Handler = s.routes()
 	h = security.CheckOrigin(s.Cfg.AppOrigin.Scheme+"://"+s.Cfg.AppOrigin.Host, h)
+	// Recover inside the access log so a panic still produces an access line and a 500 metric.
+	h = observability.Recoverer(s.Log, h)
 	h = observability.AccessLog(s.Log, h)
 	h = security.SecurityHeaders(h)
-	h = observability.Recoverer(s.Log, h)
 	h = observability.RequestID(h)
 	return otelhttp.NewHandler(h, "http", otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
 		if r.Pattern != "" {

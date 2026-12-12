@@ -34,11 +34,12 @@ type scoresResponse struct {
 
 // Scores returns one page of the contributor or repository board of the last 30 days.
 func (h *Handler) Scores(w http.ResponseWriter, r *http.Request) {
-	sub, ok := h.resolve(w, r)
+	// Bad queries are rejected before resolve, so they use no database connection.
+	q, ok := readScoreQuery(w, r)
 	if !ok {
 		return
 	}
-	q, ok := readScoreQuery(w, r)
+	sub, ok := h.resolve(w, r)
 	if !ok {
 		return
 	}

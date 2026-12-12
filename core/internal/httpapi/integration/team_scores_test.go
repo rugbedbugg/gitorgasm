@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -65,7 +64,7 @@ func fetchBoards(t *testing.T, h *harness, session string) (numericalBoards, *ht
 func TestCompleteTeamScoresAndMembershipOnlyRescore(t *testing.T) {
 	h := newHarness(t)
 	session := h.seedTenant(1, "acme", 100, 10, "api", "other")
-	ctx := context.Background()
+	ctx := t.Context()
 	end := time.Date(2026, 10, 2, 0, 0, 0, 0, time.UTC)
 	at := end.Add(-time.Hour)
 	run, err := contributions.BeginContributionRun(ctx, h.pool, 10, end)

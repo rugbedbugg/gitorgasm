@@ -8,9 +8,9 @@ import { organizationsSchema, userSchema } from '../model';
 const sessionKeys = createQueryKeys('session');
 const organizationKeys = createQueryKeys('organizations');
 
-export function useOrganizationAuthorization() {
-  const client = useQueryClient();
-  const session = useQuery({
+// The home page only needs to know whether someone is signed in, so it reads the session alone.
+export function useSession() {
+  return useQuery({
     queryKey: sessionKeys.all(),
     queryFn: async ({ signal }) => {
       try {
@@ -24,6 +24,11 @@ export function useOrganizationAuthorization() {
     staleTime: 0,
     refetchOnWindowFocus: true,
   });
+}
+
+export function useOrganizationAuthorization() {
+  const client = useQueryClient();
+  const session = useSession();
   const organizations = useQuery({
     queryKey: organizationKeys.list({ user: session.data?.github_id }),
     queryFn: async ({ signal }) =>

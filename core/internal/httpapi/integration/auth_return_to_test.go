@@ -21,6 +21,7 @@ func TestLoginReturnsToSameOriginPath(t *testing.T) {
 		{"missing falls back", "", appOrigin + "/organizations"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			h := h.with(t)
 			path := "/v1/auth/login"
 			if tc.returnTo != "" {
 				path += "?return_to=" + tc.returnTo

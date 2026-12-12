@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -36,6 +35,7 @@ func TestOAuthRejectsUntrustedCallbacks(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			h := h.with(t)
 			headers := map[string]string{}
 			if tc.cookie != "" {
 				headers["Cookie"] = oauthCookieName + "=" + tc.cookie
@@ -59,7 +59,7 @@ func TestOAuthRejectsUntrustedCallbacks(t *testing.T) {
 		t.Fatalf("untrusted callbacks made %d GitHub requests", calls.Load())
 	}
 	var sessions int
-	if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FROM sessions`).Scan(&sessions); err != nil || sessions != 0 {
+	if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FROM sessions`).Scan(&sessions); err != nil || sessions != 0 {
 		t.Fatalf("untrusted callbacks created sessions: %d (%v)", sessions, err)
 	}
 }

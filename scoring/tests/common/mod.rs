@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test binary uses a different subset of these helpers, so expect would fail in the ones that use them all"
+)]
 
 use gitorgasm_scoring::{Metadata, Signal, SignalType};
 

@@ -1,7 +1,6 @@
 package db_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -12,7 +11,7 @@ import (
 
 func TestPeopleSchemaRejectsCrossInstallationAssociations(t *testing.T) {
 	pool := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	_, err := pool.Exec(ctx, `
 		INSERT INTO accounts (github_id, login, type) VALUES (1, 'org-a', 'Organization'), (2, 'org-b', 'Organization');
 		INSERT INTO installations (github_id, account_id, repository_selection) VALUES (11, 1, 'all'), (22, 2, 'all');

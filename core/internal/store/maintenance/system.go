@@ -26,6 +26,21 @@ func (s *System) JobMetrics(ctx context.Context, kinds, queues []string) (JobMet
 	return jobMetrics(ctx, s.pool, kinds, queues)
 }
 
-func (s *System) ActiveInstallationIDs(ctx context.Context) ([]int64, error) {
-	return queries.ActiveInstallationIDs(ctx, s.pool)
+// LiveInstallation is an installation that is not deleted. Suspended is the stored state, which only a
+// live GitHub read may clear (ADR 0009).
+type LiveInstallation struct {
+	ID        int64
+	Suspended bool
+}
+
+func (s *System) LiveInstallations(ctx context.Context) ([]LiveInstallation, error) {
+	rows, err := queries.LiveInstallations(ctx, s.pool)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]LiveInstallation, len(rows))
+	for i, r := range rows {
+		out[i] = LiveInstallation{ID: r.GithubID, Suspended: r.Suspended}
+	}
+	return out, nil
 }

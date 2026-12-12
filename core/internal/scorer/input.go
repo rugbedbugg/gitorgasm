@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"strconv"
@@ -33,15 +32,10 @@ func writeInput(ctx context.Context, w io.Writer, q store.DBTX, installationID, 
 		return err
 	}
 	defer rows.Close()
-	name, err := json.Marshal(organization)
+	sw, err := beginSignals(w, organization, query)
 	if err != nil {
 		return err
 	}
-	if _, err := fmt.Fprintf(w, `{"organization":%s,"query":%s,"signals":[`, name, query); err != nil {
-		return err
-	}
-	enc := json.NewEncoder(w)
-	first := true
 	for rows.Next() {
 		var id int64
 		var login, kind, repo string
@@ -50,13 +44,7 @@ func writeInput(ctx context.Context, w io.Writer, q store.DBTX, installationID, 
 		if err := rows.Scan(&id, &login, &kind, &repo, &at, &metadata); err != nil {
 			return err
 		}
-		if !first {
-			if _, err := io.WriteString(w, ","); err != nil {
-				return err
-			}
-		}
-		first = false
-		if err := enc.Encode(signal{UserID: id, UserLogin: login, Type: kind, Repo: repo, EventTimestamp: at, Metadata: metadata}); err != nil {
+		if err := sw.write(signal{UserID: id, UserLogin: login, Type: kind, Repo: repo, EventTimestamp: at, Metadata: metadata}); err != nil {
 			return err
 		}
 	}
@@ -64,14 +52,14 @@ func writeInput(ctx context.Context, w io.Writer, q store.DBTX, installationID, 
 		return err
 	}
 	rows.Close()
-	if _, err := io.WriteString(w, `],"teams":[`); err != nil {
-		return err
-	}
 	if public {
 		// Public boards carry no teams or memberships.
-		_, err = io.WriteString(w, `],"memberships":[]}`)
+		return sw.endWithoutPeople()
+	}
+	if err := sw.openTeams(); err != nil {
 		return err
 	}
+	enc := sw.enc
 	if err := writeTeams(ctx, w, enc, q, installationID, userID, worker); err != nil {
 		return err
 	}
@@ -102,12 +90,16 @@ func (in *Input) Close() error {
 	return errors.Join(in.file.Close(), os.Remove(in.file.Name()))
 }
 
-// PrepareUserInput captures a granted user's inputs within the caller's snapshot.
-func (r *Runner) PrepareUserInput(ctx context.Context, tx pgx.Tx, installationID, userID int64, organization string, query json.RawMessage) (*Input, error) {
+// PrepareUserInput captures a granted user's inputs within the caller's snapshot. The input takes
+// over res, which the caller reserved before opening tx.
+func (r *Runner) PrepareUserInput(ctx context.Context, tx pgx.Tx, res *Reservation, installationID, userID int64, organization string, query json.RawMessage) (*Input, error) {
 	if userID <= 0 || installationID <= 0 {
 		return nil, errors.New("scoring input requires positive user and installation IDs")
 	}
-	return r.prepareInput(ctx, tx, installationID, userID, false, false, organization, query)
+	if res == nil || res.release == nil {
+		return nil, errors.New("scoring input requires a scorer reservation")
+	}
+	return r.writeInputFile(ctx, tx, res.take(), installationID, userID, false, false, organization, query)
 }
 
 // PrepareWorkerInput captures the bound worker installation's inputs.
@@ -132,6 +124,10 @@ func (r *Runner) prepareInput(ctx context.Context, tx pgx.Tx, installationID, us
 	if err != nil {
 		return nil, err
 	}
+	return r.writeInputFile(ctx, tx, release, installationID, userID, worker, public, organization, query)
+}
+
+func (r *Runner) writeInputFile(ctx context.Context, tx pgx.Tx, release func(), installationID, userID int64, worker, public bool, organization string, query json.RawMessage) (*Input, error) {
 	file, err := os.CreateTemp("", "gitorgasm-score-*")
 	if err != nil {
 		release()

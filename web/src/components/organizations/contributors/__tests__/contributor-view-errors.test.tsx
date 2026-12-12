@@ -2,14 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { api, ApiError } from '@/api';
 import { SignInProvider } from '@/components/auth';
+import { failWith } from '@/test/api-response';
 
 import { ContributorView } from '../contributor-view';
 
-afterEach(() => vi.restoreAllMocks());
+let restore = () => {};
+afterEach(() => restore());
 
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -26,7 +27,7 @@ function renderView() {
 
 describe('ContributorView read failures', () => {
   it('asks a signed-out visitor to sign in', async () => {
-    vi.spyOn(api, 'request').mockRejectedValue(new ApiError({ message: 'raw', status: 401 }));
+    restore = failWith({ status: 401, code: 'unauthenticated' });
     renderView();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Your session ended. Sign in again.'
@@ -37,8 +38,21 @@ describe('ContributorView read failures', () => {
     ).toHaveAttribute('href', expect.stringMatching(/^\/api\/v1\/auth\/login\?return_to=/));
   });
 
+  // The API hides an organization the viewer cannot see behind organization_not_found.
   it('offers access recovery when the organization is no longer visible', async () => {
-    vi.spyOn(api, 'request').mockRejectedValue(new ApiError({ message: 'raw', status: 404 }));
+    restore = failWith({ status: 404, code: 'organization_not_found' });
+    renderView();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "We couldn't find acme, or you don't have access to it."
+    );
+    expect(screen.getByRole('link', { name: 'Refresh GitHub access' })).toHaveAttribute(
+      'href',
+      '/api/v1/auth/login'
+    );
+  });
+
+  it('offers access recovery when GitHub denies the read', async () => {
+    restore = failWith({ status: 403, code: 'github_forbidden' });
     renderView();
     expect(await screen.findByRole('alert')).toHaveTextContent('Your access to acme changed.');
     expect(screen.getByRole('link', { name: 'Refresh GitHub access' })).toHaveAttribute(
@@ -48,9 +62,7 @@ describe('ContributorView read failures', () => {
   });
 
   it('describes outages without upstream text', async () => {
-    vi.spyOn(api, 'request').mockRejectedValue(
-      new ApiError({ message: 'proxy detail', code: 'ERR_BAD_RESPONSE', status: 502 })
-    );
+    restore = failWith({ status: 502 });
     renderView();
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not load contributor activity. The service may be temporarily unavailable. Try again in a moment.'

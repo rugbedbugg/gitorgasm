@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 
 import { canonical, type ScoreQuery } from '../data';
 import type { Draft } from './types';
@@ -15,18 +15,14 @@ export function useAutoApply(
 ) {
   const key = 'query' in draft ? canonical(draft.query) : `error:${draft.error}`;
   const [settled, setSettled] = useState(key);
-  const latest = useRef({ draft, apply, invalid });
-  useEffect(() => {
-    latest.current = { draft, apply, invalid };
+  const settle = useEffectEvent(() => {
+    setSettled(key);
+    if ('query' in draft) apply(draft.query);
+    else invalid(draft.error);
   });
   useEffect(() => {
     if (key === settled || held) return;
-    const timer = setTimeout(() => {
-      setSettled(key);
-      const { draft: current, apply: run, invalid: report } = latest.current;
-      if ('query' in current) run(current.query);
-      else report(current.error);
-    }, AUTO_APPLY_MS);
+    const timer = setTimeout(settle, AUTO_APPLY_MS);
     return () => clearTimeout(timer);
   }, [key, settled, held]);
   return key !== settled;

@@ -65,8 +65,16 @@ func (w *Worker) apply(ctx context.Context, event string, p *webhookPayload, rec
 		}
 		switch event {
 		case "installation":
-			if err := tenancy.UpsertInstallation(ctx, tx, p.Installation); err != nil {
-				return err
+			// ADR 0009: a payload may only narrow access. An old created or unsuspend body must not undo an
+			// uninstall or suspension, so the sync re-reads the installation from GitHub instead.
+			if p.Action == "suspend" {
+				at := receivedAt
+				if p.Installation.SuspendedAt != nil {
+					at = *p.Installation.SuspendedAt
+				}
+				if err := tenancy.SuspendInstallation(ctx, tx, p.Installation.ID, at); err != nil {
+					return err
+				}
 			}
 			return enqueueSync(p.Installation.ID)
 		case "installation_repositories", "repository":

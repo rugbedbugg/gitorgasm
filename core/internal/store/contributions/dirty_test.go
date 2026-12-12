@@ -1,7 +1,6 @@
 package contributions_test
 
 import (
-	"context"
 	"errors"
 	"reflect"
 	"testing"
@@ -16,8 +15,8 @@ import (
 
 func (f fixture) mark(t *testing.T, scope string, deleted, full bool) {
 	t.Helper()
-	if err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
-		return contributions.MarkDirtySource(context.Background(), tx, 11, 101, scope, sourceTime, deleted, full)
+	if err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
+		return contributions.MarkDirtySource(t.Context(), tx, 11, 101, scope, sourceTime, deleted, full)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -26,9 +25,9 @@ func (f fixture) mark(t *testing.T, scope string, deleted, full bool) {
 func (f fixture) dirty(t *testing.T, now time.Time) *contributions.DirtySource {
 	t.Helper()
 	var dirty *contributions.DirtySource
-	if err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
+	if err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
 		var err error
-		dirty, err = contributions.ClaimDirtySource(context.Background(), tx, 11, now)
+		dirty, err = contributions.ClaimDirtySource(t.Context(), tx, 11, now)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -39,9 +38,9 @@ func (f fixture) dirty(t *testing.T, now time.Time) *contributions.DirtySource {
 func (f fixture) publishDirty(t *testing.T, dirty *contributions.DirtySource) int64 {
 	t.Helper()
 	var generation int64
-	if err := store.WithWorker(context.Background(), f.worker, 11, func(tx pgx.Tx) error {
+	if err := store.WithWorker(t.Context(), f.worker, 11, func(tx pgx.Tx) error {
 		var err error
-		generation, err = contributions.PublishDirtySource(context.Background(), tx, dirty)
+		generation, err = contributions.PublishDirtySource(t.Context(), tx, dirty)
 		return err
 	}); err != nil {
 		t.Fatal(err)
@@ -51,7 +50,7 @@ func (f fixture) publishDirty(t *testing.T, dirty *contributions.DirtySource) in
 
 func TestDirtyRevisionCASForcedHistoryAndIndependentCoverage(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	f.exec(t, `INSERT INTO scoring_state (installation_id, generation, input_version, last_ingested_at, data_as_of)
 		VALUES (11, 7, $2, $1, $1)`, sourceTime, contributions.InputVersion)
 	f.exec(t, `INSERT INTO repository_ingest_state (repository_id, ingested_until) VALUES (101, $1)`, sourceTime)
@@ -118,7 +117,7 @@ func TestDirtyRevisionCASForcedHistoryAndIndependentCoverage(t *testing.T) {
 
 func TestDirtySourceCompleteReplacementDeletionAndPermissionLoss(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	f.exec(t, `INSERT INTO contribution_events (installation_id, repository_id, event_id, user_id, user_login, kind, occurred_at, is_bot, source_scope)
 		VALUES (11, 101, 'obsolete-review', 1001, 'alice', 'review', $1, false, 'pull:8'),
 		(11, 101, 'comment', 1001, 'alice', 'comment', $1, false, 'comment:9'),
@@ -164,7 +163,7 @@ func TestDirtySourceCompleteReplacementDeletionAndPermissionLoss(t *testing.T) {
 
 func TestDirtyRejectsForeignInactiveRepositoriesAndPrunesSoftDeletes(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	for _, tc := range []struct {
 		name                         string
 		installationID, repositoryID int64

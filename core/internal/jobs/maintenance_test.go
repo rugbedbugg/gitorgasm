@@ -1,7 +1,6 @@
 package jobs_test
 
 import (
-	"context"
 	"encoding/hex"
 	"log/slog"
 	"strings"
@@ -25,7 +24,7 @@ import (
 func TestPurgeKeepsRowsInsideRetention(t *testing.T) {
 	pool := testdb.New(t)
 	system := storemaintenance.NewSystem(testdb.System(t, pool))
-	ctx := context.Background()
+	ctx := t.Context()
 	now := time.Now()
 	day := 24 * time.Hour
 	userID, err := identity.UpsertUser(ctx, pool, &models.User{ID: 7, Login: "alice"})

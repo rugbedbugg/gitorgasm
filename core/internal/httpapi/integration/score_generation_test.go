@@ -76,7 +76,7 @@ func TestScoringGenerationAdvanceDiscardsPausedResults(t *testing.T) {
 				done := make(chan error, 1)
 				background = done
 				go func() {
-					done <- (&scoring.Worker{Pool: h.worker, Scorer: runner}).Work(context.Background(), &river.Job[queue.ScoreOrganization]{Args: queue.ScoreOrganization{InstallationID: 10, Generation: 1}})
+					done <- (&scoring.Worker{Pool: h.worker, Scorer: runner}).Work(t.Context(), &river.Job[queue.ScoreOrganization]{Args: queue.ScoreOrganization{InstallationID: 10, Generation: 1}})
 				}()
 			} else {
 				h.exec(`UPDATE scoring_state SET scored_generation=1 WHERE installation_id=10;
@@ -129,7 +129,7 @@ func TestScoringGenerationAdvanceDiscardsPausedResults(t *testing.T) {
 				}
 			}
 			var obsolete, currentJobs int
-			if err := h.pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM score_snapshots WHERE installation_id=10 AND generation=2),
+			if err := h.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM score_snapshots WHERE installation_id=10 AND generation=2),
 			(SELECT count(*) FROM river_job WHERE kind='score_organization' AND args->>'installation_id'='10' AND args->>'generation'='2')`).Scan(&obsolete, &currentJobs); err != nil {
 				t.Fatal(err)
 			}

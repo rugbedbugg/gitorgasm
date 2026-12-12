@@ -1,28 +1,20 @@
 use gitorgasm_scoring::{
-    ContributorScore, FilterPreset, ScoreQuery, ScoringCatalog, SignalFilter, SignalType, TeamMembership,
+    ContributorScore, FilterPreset, ScoreQuery, ScoringError, Signal, SignalFilter, SignalType, TeamMembership, score,
 };
 
 use crate::common::{assert_score, signal};
 
 #[test]
 fn filters_search_and_rules_compose_before_scoring() {
-    let mut catalog = ScoringCatalog::default();
     let at = "2026-01-06T10:00:00Z";
     let mut bot = signal(3, "build-bot", "api", SignalType::Commit, at);
     bot.metadata.is_bot = Some(true);
-    catalog
-        .replace_organization(
-            "org",
-            vec![
-                signal(1, "Alice", "api", SignalType::Commit, at),
-                signal(1, "Alice", "api", SignalType::Review, "2026-01-06T11:00:00Z"),
-                signal(2, "bob", "web", SignalType::Commit, at),
-                bot,
-            ],
-            vec![],
-            vec![],
-        )
-        .unwrap();
+    let signals = vec![
+        signal(1, "Alice", "api", SignalType::Commit, at),
+        signal(1, "Alice", "api", SignalType::Review, "2026-01-06T11:00:00Z"),
+        signal(2, "bob", "web", SignalType::Commit, at),
+        bot,
+    ];
     let mut query = ScoreQuery {
         filter: SignalFilter {
             preset: FilterPreset::Code,
@@ -34,7 +26,7 @@ fn filters_search_and_rules_compose_before_scoring() {
         },
         ..ScoreQuery::default()
     };
-    let rows = &catalog.query("org", &query).unwrap().contributors;
+    let rows = &score(&signals, &[], &[], &query).unwrap().contributors;
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].user_login, "Alice");
     assert_score(rows[0].totals.score, 1.0);
@@ -45,22 +37,24 @@ fn filters_search_and_rules_compose_before_scoring() {
         .find(|r| r.kind == SignalType::Commit)
         .unwrap()
         .points = 8.0;
-    assert_score(catalog.query("org", &query).unwrap().contributors[0].totals.score, 8.0);
+    assert_score(
+        score(&signals, &[], &[], &query).unwrap().contributors[0].totals.score,
+        8.0,
+    );
     query.filter.search = Some("API".into());
     assert_eq!(
-        catalog.query("org", &query).unwrap().contributors[0].user_login,
+        score(&signals, &[], &[], &query).unwrap().contributors[0].user_login,
         "Alice"
     );
     query.filter.preset = FilterPreset::Reviews;
     assert_eq!(
-        catalog.query("org", &query).unwrap().contributors,
+        score(&signals, &[], &[], &query).unwrap().contributors,
         [] as [ContributorScore; 0]
     );
 }
 
 #[test]
 fn team_scores_use_filtered_signals_but_retain_membership_rows() {
-    let mut catalog = ScoringCatalog::default();
     let at = "2026-01-06T10:00:00Z";
     let member = |user_id, team_slug: &str| TeamMembership {
         user_id,
@@ -68,20 +62,14 @@ fn team_scores_use_filtered_signals_but_retain_membership_rows() {
         team_name: team_slug.into(),
         repository_names: None,
     };
-    catalog
-        .replace_organization(
-            "org",
-            vec![
-                signal(1, "alice", "api", SignalType::Commit, at),
-                signal(2, "bob", "web", SignalType::Commit, at),
-            ],
-            vec![],
-            vec![member(1, "shared"), member(2, "shared"), member(2, "web-only")],
-        )
-        .unwrap();
+    let signals = vec![
+        signal(1, "alice", "api", SignalType::Commit, at),
+        signal(2, "bob", "web", SignalType::Commit, at),
+    ];
+    let memberships = vec![member(1, "shared"), member(2, "shared"), member(2, "web-only")];
     let mut query = ScoreQuery::default();
     query.filter.repositories.push("api".into());
-    let teams = &catalog.query("org", &query).unwrap().teams;
+    let teams = &score(&signals, &[], &memberships, &query).unwrap().teams;
     assert_score(
         teams
             .iter()
@@ -132,7 +120,7 @@ fn query_json_uses_explicit_periods_and_defaults() {
     assert!(serde_json::from_str::<ScoreQuery>(r#"{"filter":{"exclude_bots":true}}"#).is_err());
 }
 
-fn filter_catalog(with_bot: bool) -> ScoringCatalog {
+fn filter_signals(with_bot: bool) -> Vec<Signal> {
     let at = "2026-01-06T10:00:00Z";
     let mut signals = vec![
         signal(1, "Alice", "api", SignalType::Commit, at),
@@ -145,14 +133,12 @@ fn filter_catalog(with_bot: bool) -> ScoringCatalog {
         bot.metadata.is_bot = Some(true);
         signals.push(bot);
     }
-    let mut catalog = ScoringCatalog::default();
-    catalog.replace_organization("org", signals, vec![], vec![]).unwrap();
-    catalog
+    signals
 }
 
 #[test]
 fn duplicate_filter_entries_leave_scoreboards_unchanged() {
-    let mut catalog = filter_catalog(true);
+    let signals = filter_signals(true);
     let mut duplicated = ScoreQuery {
         filter: SignalFilter {
             users: vec![1, 2, 1],
@@ -167,18 +153,18 @@ fn duplicate_filter_entries_leave_scoreboards_unchanged() {
     deduped.filter.repositories = vec!["api".into(), "web".into()];
     deduped.filter.kinds = vec![SignalType::Commit, SignalType::Review];
 
-    let deduped_rows = catalog.query("org", &deduped).unwrap().clone();
-    let duplicated_rows = catalog.query("org", &duplicated).unwrap().clone();
+    let deduped_rows = score(&signals, &[], &[], &deduped).unwrap();
+    let duplicated_rows = score(&signals, &[], &[], &duplicated).unwrap();
     assert_eq!(deduped_rows, duplicated_rows);
 
     duplicated.filter.users.push(9);
-    let extra_user_rows = catalog.query("org", &duplicated).unwrap().clone();
+    let extra_user_rows = score(&signals, &[], &[], &duplicated).unwrap();
     assert_eq!(deduped_rows, extra_user_rows);
 }
 
 #[test]
 fn empty_filter_fields_accept_every_signal() {
-    let mut catalog = filter_catalog(true);
+    let signals = filter_signals(true);
     let all_kinds = vec![SignalType::Commit, SignalType::Review];
     let explicit = ScoreQuery {
         filter: SignalFilter {
@@ -190,14 +176,14 @@ fn empty_filter_fields_accept_every_signal() {
         ..ScoreQuery::default()
     };
 
-    let default_rows = catalog.query("org", &ScoreQuery::default()).unwrap().clone();
-    let explicit_rows = catalog.query("org", &explicit).unwrap().clone();
+    let default_rows = score(&signals, &[], &[], &ScoreQuery::default()).unwrap();
+    let explicit_rows = score(&signals, &[], &[], &explicit).unwrap();
     assert_eq!(default_rows, explicit_rows);
 }
 
 #[test]
 fn repository_filter_is_case_sensitive() {
-    let mut catalog = filter_catalog(true);
+    let signals = filter_signals(true);
     let with_repo = |repo: &str| ScoreQuery {
         filter: SignalFilter {
             repositories: vec![repo.into()],
@@ -206,9 +192,9 @@ fn repository_filter_is_case_sensitive() {
         ..ScoreQuery::default()
     };
 
-    let lowercase = catalog.query("org", &with_repo("api")).unwrap().clone();
-    let uppercase = catalog.query("org", &with_repo("Api")).unwrap().clone();
-    let missing = catalog.query("org", &with_repo("API")).unwrap().clone();
+    let lowercase = score(&signals, &[], &[], &with_repo("api")).unwrap();
+    let uppercase = score(&signals, &[], &[], &with_repo("Api")).unwrap();
+    let missing = score(&signals, &[], &[], &with_repo("API")).unwrap();
 
     assert_eq!(
         lowercase
@@ -228,24 +214,15 @@ fn repository_filter_is_case_sensitive() {
     );
     assert_eq!(missing.repositories, []);
     assert_eq!(missing.contributors, []);
-
-    let mut uppercase_only = ScoringCatalog::default();
-    uppercase_only
-        .replace_organization(
-            "org",
-            vec![signal(4, "carol", "Api", SignalType::Commit, "2026-01-06T10:00:00Z")],
-            vec![],
-            vec![],
-        )
-        .unwrap();
-    let uppercase_expected = uppercase_only.query("org", &ScoreQuery::default()).unwrap().clone();
+    let uppercase_only_signals = vec![signal(4, "carol", "Api", SignalType::Commit, "2026-01-06T10:00:00Z")];
+    let uppercase_expected = score(&uppercase_only_signals, &[], &[], &ScoreQuery::default()).unwrap();
     assert_eq!(uppercase_expected, uppercase);
 }
 
 #[test]
 fn bot_exclusion_matches_catalog_without_bots() {
-    let mut with_bot = filter_catalog(true);
-    let mut without_bot = filter_catalog(false);
+    let with_bot = filter_signals(true);
+    let without_bot = filter_signals(false);
     let excluding = ScoreQuery {
         filter: SignalFilter {
             exclude_bots: true,
@@ -254,8 +231,8 @@ fn bot_exclusion_matches_catalog_without_bots() {
         ..ScoreQuery::default()
     };
 
-    let excluded = with_bot.query("org", &excluding).unwrap().clone();
-    let catalog_without_bots = without_bot.query("org", &ScoreQuery::default()).unwrap().clone();
+    let excluded = score(&with_bot, &[], &[], &excluding).unwrap();
+    let catalog_without_bots = score(&without_bot, &[], &[], &ScoreQuery::default()).unwrap();
     assert_eq!(catalog_without_bots, excluded);
     assert!(!excluded.contributors.iter().any(|row| row.user_login == "build-bot"));
     assert!(
@@ -264,7 +241,7 @@ fn bot_exclusion_matches_catalog_without_bots() {
             .iter()
             .all(|row| row.user_login != "build-bot")
     );
-    let catalog_with_bots = with_bot.query("org", &ScoreQuery::default()).unwrap().clone();
+    let catalog_with_bots = score(&with_bot, &[], &[], &ScoreQuery::default()).unwrap();
     assert!(
         catalog_with_bots
             .contributors
@@ -275,7 +252,7 @@ fn bot_exclusion_matches_catalog_without_bots() {
 
 #[test]
 fn search_trims_whitespace_and_ignores_ascii_case() {
-    let mut catalog = filter_catalog(true);
+    let signals = filter_signals(true);
     let with_search = |search: &str| ScoreQuery {
         filter: SignalFilter {
             search: Some(search.into()),
@@ -284,18 +261,33 @@ fn search_trims_whitespace_and_ignores_ascii_case() {
         ..ScoreQuery::default()
     };
 
-    let plain = catalog.query("org", &with_search("api")).unwrap().clone();
-    let padded = catalog.query("org", &with_search("  api  ")).unwrap().clone();
+    let plain = score(&signals, &[], &[], &with_search("api")).unwrap();
+    let padded = score(&signals, &[], &[], &with_search("  api  ")).unwrap();
     assert_eq!(plain, padded);
 
-    let lowercase = catalog.query("org", &with_search("alice")).unwrap().clone();
-    let uppercase = catalog.query("org", &with_search("  ALICE  ")).unwrap().clone();
+    let lowercase = score(&signals, &[], &[], &with_search("alice")).unwrap();
+    let uppercase = score(&signals, &[], &[], &with_search("  ALICE  ")).unwrap();
     assert_eq!(lowercase, uppercase);
 
-    let default_rows = catalog.query("org", &ScoreQuery::default()).unwrap().clone();
-    let blank = catalog.query("org", &with_search(" \t ")).unwrap().clone();
+    let default_rows = score(&signals, &[], &[], &ScoreQuery::default()).unwrap();
+    let blank = score(&signals, &[], &[], &with_search(" \t ")).unwrap();
     assert_eq!(default_rows, blank);
 
-    let matched = catalog.query("org", &with_search("  api  ")).unwrap().clone();
+    let matched = score(&signals, &[], &[], &with_search("  api  ")).unwrap();
     assert!(matched.contributors.iter().all(|row| row.user_login != "bob"));
+}
+
+#[test]
+fn signals_removed_by_the_filter_are_never_parsed() {
+    let signals = [signal(1, "alice", "api", SignalType::Commit, "invalid")];
+    let mut query = ScoreQuery::default();
+    assert_eq!(
+        score(&signals, &[], &[], &query),
+        Err(ScoringError::InvalidTimestamp("invalid".into()))
+    );
+    query.filter.repositories.push("other".into());
+    assert_eq!(
+        score(&signals, &[], &[], &query).unwrap().contributors,
+        [] as [ContributorScore; 0]
+    );
 }

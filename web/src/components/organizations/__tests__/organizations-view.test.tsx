@@ -4,13 +4,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '@/api';
 import { organization, setup, user } from '@/test/helpers/organizations-test-helpers';
+import { unhandled } from '@/test/unhandled';
 
 afterEach(() => vi.restoreAllMocks());
 
 function serve(organizations: readonly object[] = [organization]) {
-  return vi.spyOn(api, 'request').mockImplementation(async config => ({
-    data: config.url === '/v1/me' ? user : { data: organizations },
-  }));
+  return vi.spyOn(api, 'request').mockImplementation(async config => {
+    if (config.url === '/v1/me') return { data: user };
+    if (config.url === '/v1/organizations') return { data: { data: organizations } };
+    return unhandled(config);
+  });
 }
 
 describe('organization authorization', () => {

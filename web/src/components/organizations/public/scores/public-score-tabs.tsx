@@ -44,8 +44,8 @@ export function PublicScoreTabs({
   onPerPageChange,
 }: Props) {
   const search = useSearchParam();
-  const scope = [login, view, q, sort.key, sort.order].join('|');
-  const topScore = useTopScore(scope, result.page.page, result.data);
+  const scope = [login, view, q].join('|');
+  const topScore = useTopScore(scope, sort, result.page.page, result.data);
 
   return (
     <Tabs

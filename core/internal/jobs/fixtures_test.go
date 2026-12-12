@@ -1,7 +1,6 @@
 package jobs_test
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"net/http/httptest"
@@ -36,7 +35,7 @@ func setup(t *testing.T, f *fakeGitHub) (*pgxpool.Pool, *github.Client) {
 
 func activeRepos(t *testing.T, pool *pgxpool.Pool) []string {
 	t.Helper()
-	rows, err := pool.Query(context.Background(), `SELECT name FROM repositories WHERE deleted_at IS NULL ORDER BY name`)
+	rows, err := pool.Query(t.Context(), `SELECT name FROM repositories WHERE deleted_at IS NULL ORDER BY name`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +48,7 @@ func activeRepos(t *testing.T, pool *pgxpool.Pool) []string {
 
 func seedStale(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	inst := &models.Installation{ID: instID, RepositorySelection: "all", Account: &models.Account{ID: 100, Login: "acme", Type: "Organization"}}
 	if err := tenancy.UpsertInstallation(ctx, pool, inst); err != nil {
 		t.Fatal(err)
@@ -62,5 +61,5 @@ func seedStale(t *testing.T, pool *pgxpool.Pool) {
 
 func work(t *testing.T, w *sync.Worker) error {
 	t.Helper()
-	return w.Work(context.Background(), &river.Job[queue.SyncInstallation]{Args: queue.SyncInstallation{InstallationID: instID}})
+	return w.Work(t.Context(), &river.Job[queue.SyncInstallation]{Args: queue.SyncInstallation{InstallationID: instID}})
 }

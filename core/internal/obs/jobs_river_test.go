@@ -70,7 +70,7 @@ func TestObserveJobsRealRiverAttempts(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.WithoutCancel(t.Context()), 10*time.Second)
 		defer cleanupCancel()
 		if err := client.StopAndCancel(cleanupCtx); err != nil {
 			t.Errorf("stop River: %v", err)

@@ -31,7 +31,12 @@ type APIError struct {
 	Message    string
 	// OAuthCode is a fixed OAuth error identifier, never the response description.
 	OAuthCode string
+	// Err is the transport error, kept so callers can tell a cancelled context from a GitHub fault.
+	Err error
 }
+
+// Unwrap exposes the transport error, such as context.Canceled.
+func (e *APIError) Unwrap() error { return e.Err }
 
 func (e *APIError) Error() string {
 	return fmt.Sprintf("github %s: status %d: %s", e.Operation, e.Status, e.Message)

@@ -1,0 +1,406 @@
+{
+ "organization": "acme",
+ "signals": [
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-02T09:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-02T11:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-02T13:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-02T15:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T09:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T11:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T13:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T15:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-04T09:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-04T11:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-04T13:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-04T15:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-05T09:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-05T11:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-05T13:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-05T15:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-06T09:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-06T11:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-06T13:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-06T15:00:00Z",
+   "metadata": {
+    "additions": 40,
+    "deletions": 5
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "pr_open",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T10:00:00Z",
+   "metadata": {
+    "hasLinkedIssue": true
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "pr_merge",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-04T10:00:00Z",
+   "metadata": {
+    "isSelfMerge": true
+   }
+  },
+  {
+   "userId": 2,
+   "userLogin": "bob",
+   "type": "review",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T12:00:00Z",
+   "metadata": {
+    "isInMergedPR": true
+   }
+  },
+  {
+   "userId": 1,
+   "userLogin": "alice",
+   "type": "review",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T12:30:00Z",
+   "metadata": {
+    "isSelfReview": true
+   }
+  },
+  {
+   "userId": 2,
+   "userLogin": "bob",
+   "type": "review_comment",
+   "repo": "acme/web",
+   "eventTimestamp": "2026-03-05T12:00:00Z",
+   "metadata": {}
+  },
+  {
+   "userId": 2,
+   "userLogin": "bob",
+   "type": "comment",
+   "repo": "acme/web",
+   "eventTimestamp": "2026-03-05T13:00:00Z",
+   "metadata": {}
+  },
+  {
+   "userId": 2,
+   "userLogin": "bob",
+   "type": "issue_open",
+   "repo": "acme/web",
+   "eventTimestamp": "2026-03-06T08:00:00Z",
+   "metadata": {}
+  },
+  {
+   "userId": 3,
+   "userLogin": "carol",
+   "type": "issue_close",
+   "repo": "acme/web",
+   "eventTimestamp": "2026-03-06T09:00:00Z",
+   "metadata": {
+    "hasLinkedPR": false
+   }
+  },
+  {
+   "userId": 3,
+   "userLogin": "carol",
+   "type": "pr_close_no_merge",
+   "repo": "acme/web",
+   "eventTimestamp": "2026-03-07T09:00:00Z",
+   "metadata": {}
+  },
+  {
+   "userId": 3,
+   "userLogin": "carol",
+   "type": "pr_open",
+   "repo": "acme/docs",
+   "eventTimestamp": "2026-03-08T09:00:00Z",
+   "metadata": {}
+  },
+  {
+   "userId": 4,
+   "userLogin": "deploy-bot",
+   "type": "commit",
+   "repo": "acme/api",
+   "eventTimestamp": "2026-03-03T09:00:00Z",
+   "metadata": {
+    "isBot": true
+   }
+  },
+  {
+   "userId": 5,
+   "userLogin": "mallory",
+   "type": "spam",
+   "repo": "acme/web",
+   "eventTimestamp": "2026-03-04T09:00:00Z",
+   "metadata": {}
+  },
+  {
+   "userId": 2,
+   "userLogin": "bob",
+   "type": "commit",
+   "repo": "acme/web",
+   "eventTimestamp": "2026-03-10T10:00:00Z",
+   "metadata": {
+    "additions": 3,
+    "deletions": 1
+   }
+  }
+ ],
+ "teams": [
+  {
+   "teamSlug": "backend",
+   "teamName": "Backend",
+   "repositoryNames": [
+    "acme/api"
+   ]
+  },
+  {
+   "teamSlug": "frontend",
+   "teamName": "Frontend",
+   "repositoryNames": [
+    "acme/web",
+    "acme/docs"
+   ]
+  },
+  {
+   "teamSlug": "ops",
+   "teamName": "Ops",
+   "repositoryNames": []
+  },
+  {
+   "teamSlug": "empty",
+   "teamName": "Empty",
+   "repositoryNames": [
+    "acme/api"
+   ]
+  }
+ ],
+ "memberships": [
+  {
+   "userId": 1,
+   "teamSlug": "backend",
+   "teamName": "Backend"
+  },
+  {
+   "userId": 2,
+   "teamSlug": "backend",
+   "teamName": "Backend"
+  },
+  {
+   "userId": 2,
+   "teamSlug": "frontend",
+   "teamName": "Frontend"
+  },
+  {
+   "userId": 3,
+   "teamSlug": "frontend",
+   "teamName": "Frontend"
+  },
+  {
+   "userId": 3,
+   "teamSlug": "ops",
+   "teamName": "Ops"
+  },
+  {
+   "userId": 6,
+   "teamSlug": "guild",
+   "teamName": "Guild"
+  }
+ ],
+ "query": {}
+}

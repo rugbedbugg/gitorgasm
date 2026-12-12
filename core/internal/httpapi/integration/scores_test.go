@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"testing"
@@ -10,7 +9,7 @@ import (
 
 func TestScoreQueriesRespectTenantPeriodsAndGeneration(t *testing.T) {
 	h, alice, _, start, publish := newScoreFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	if rec := h.do("GET", "/v1/organizations/globex/scores", alice, nil, nil); rec.Code != 404 {
 		t.Fatalf("cross-org score = %d", rec.Code)
 	}

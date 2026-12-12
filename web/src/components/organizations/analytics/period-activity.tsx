@@ -1,8 +1,9 @@
 import type { Period } from '@/components/common';
 
-import { ActivityChart, eventTotal } from './activity-chart';
+import { ActivityChart } from './activity-chart';
 import type { Overview } from './data';
 import { NoPeriodActivity } from './display';
+import { eventTotal } from './model/event-total';
 
 interface Props {
   overview: Overview;

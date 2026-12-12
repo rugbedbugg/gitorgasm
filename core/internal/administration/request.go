@@ -223,6 +223,7 @@ func (r Request) Fingerprint() []byte {
 	return sum[:]
 }
 
+// ParseIdempotencyKey checks a client Idempotency-Key against the accepted pattern and returns it lower-cased.
 func ParseIdempotencyKey(key string) (string, bool) {
 	if !keyPattern.MatchString(key) {
 		return "", false

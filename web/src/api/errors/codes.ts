@@ -8,5 +8,7 @@ export function scoreStateMessage(code: string | undefined): string | undefined 
       return 'Scores are not ready yet. Check again after the next update.';
     case 'scores_busy':
       return 'Scoring is busy. Try again in a moment.';
+    default:
+      return undefined;
   }
 }

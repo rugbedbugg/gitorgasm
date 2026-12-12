@@ -27,6 +27,7 @@ jobs:
       # sqlc builds its PostgreSQL parser with cgo; the runner image ships gcc.
       - run: go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
       - run: sqlc diff && sqlc compile
+      - run: go mod tidy -diff
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
           version: v2.15.0
@@ -83,7 +84,8 @@ jobs:
           workspaces: scoring
       - run: cargo build --locked --bin score
         working-directory: scoring
-      - run: go test -race -count=1 ./...
+      - run: go test -race -shuffle=on -count=1 ./...
+      - run: go test -run='^$' -bench=. -benchtime=1x ./...
 
   build:
     name: Build

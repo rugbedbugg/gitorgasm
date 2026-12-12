@@ -121,7 +121,7 @@ Every screen uses these instead of re-styling primitives.
 | `SectionCard`                  | Card with a real heading (`h2` by default), description, actions, footer                 |
 | `StatCard` / `StatGrid`        | KPI tiles: icon, label, tabular value, hint; optional link                               |
 | `Notice`                       | Alert with a tone icon; `role="status"` (polite) or `role="alert"` (errors)              |
-| `StatusLabel`                  | Inline dot plus text, no border or background; `working` pulses                          |
+| `StatusLabel`                  | Icon plus visible word, no border; `compact` is icon-only, for the top-bar sync button   |
 | `EmptyState`                   | Mascot scene, title, description, action                                                 |
 | `ErrorState`                   | Same layout as `EmptyState`, `role="alert"`, poses confused, shrug, or fallen            |
 | `Working`                      | Playing cat, status text, optional `N of M` progress                                     |
@@ -226,7 +226,7 @@ Reduced motion: every pose is static. The wave shows the raised arm with happy e
 - Every control has a visible or `sr-only` label. Groups use `fieldset` and `legend`.
 - Focus is visible on everything. Menus and sheets trap focus and return it on close (Esc closes).
 - Tooltips open on focus as well as hover; timestamps are focusable.
-- Color is never the only signal: badges carry words, and capability rows carry status text.
+- Color is never the only signal: badges and status labels carry visible words, and capability rows carry status text. Only the top-bar sync button shows a bare icon, and its accessible name states the sync state.
 - Text contrast is at least 4.5:1, and control borders and chart marks at least 3:1, in both themes.
 - Touch targets reach 44px on coarse pointers.
 - Reduced motion leaves every screen static.

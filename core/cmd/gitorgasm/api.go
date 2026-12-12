@@ -20,8 +20,10 @@ import (
 )
 
 const (
-	apiScorerSlots = 2
-	apiScorerWait  = 2 * time.Second
+	// tracingFlushTimeout fits inside the pod grace period after SHUTDOWN_TIMEOUT (35s vs 25s+5s).
+	tracingFlushTimeout = 5 * time.Second
+	apiScorerSlots      = 2
+	apiScorerWait       = 2 * time.Second
 )
 
 func runAPI(ctx context.Context, log *slog.Logger) error {
@@ -60,8 +62,11 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	draining, drain := context.WithCancel(context.Background())
+	defer drain()
 	srv := &httpapi.Server{
-		Pool: pool, SystemPool: systemPool, Jobs: jobClient, Keyring: keyring, Cfg: cfg, Log: log, Now: time.Now,
+		Draining: draining,
+		Pool:     pool, SystemPool: systemPool, Jobs: jobClient, Keyring: keyring, Cfg: cfg, Log: log, Now: time.Now,
 		Identity: identity.NewSystem(systemPool), Deliveries: webhooks.NewSystem(systemPool),
 		Scorer: scorer.New(cfg.ScoringBin, apiScorerSlots, apiScorerWait),
 	}
@@ -80,8 +85,12 @@ func runAPI(ctx context.Context, log *slog.Logger) error {
 		IdleTimeout:       120 * time.Second,
 		MaxHeaderBytes:    64 << 10,
 	}
+	httpServer.RegisterOnShutdown(drain)
 	metrics := obs.MetricsServer(cfg.MetricsAddr, nil)
 	return serve(ctx, log, cfg.ShutdownTimeout, []*http.Server{httpServer, metrics}, nil, func(c context.Context) error {
-		return shutdownTracing(c)
+		// The HTTP drain may use the whole shared deadline, so tracing gets its own short flush.
+		flush, cancel := context.WithTimeout(context.WithoutCancel(c), tracingFlushTimeout)
+		defer cancel()
+		return shutdownTracing(flush)
 	})
 }

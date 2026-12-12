@@ -1,9 +1,9 @@
 package integration_test
 
 import (
-	"context"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,8 +21,8 @@ func seedAnalyticsCoverage(h *harness, installationID int64, end time.Time) {
 
 func rebuildAnalytics(t *testing.T, h *harness, installationID int64, repositories ...int64) {
 	t.Helper()
-	if err := pgx.BeginFunc(context.Background(), h.pool, func(tx pgx.Tx) error {
-		return analyticsstore.RebuildRepositories(context.Background(), tx, installationID, repositories)
+	if err := pgx.BeginFunc(t.Context(), h.pool, func(tx pgx.Tx) error {
+		return analyticsstore.RebuildRepositories(t.Context(), tx, installationID, repositories)
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -165,6 +165,7 @@ func TestAnalyticsValidationIsolationAndPending(t *testing.T) {
 		{"repeated", "/analytics/overview?from=2026-01-01T00:00:00Z&from=2026-01-02T00:00:00Z"},
 		{"malformed", "/analytics/overview?from=yesterday"},
 		{"empty", "/analytics/overview?from="},
+		{"query string over 4096 bytes", "/analytics/overview" + "?" + strings.Repeat("&", 4100)},
 		{"equal", "/analytics/overview?from=2026-01-01T00:00:00Z&to=2026-01-01T00:00:00Z"},
 		{"reversed", "/analytics/overview?from=2026-01-02T00:00:00Z&to=2026-01-01T00:00:00Z"},
 		{"wildcard", "/contributors/%25"}, {"negative", "/contributors/-1"}, {"zero", "/contributors/0"},
@@ -178,6 +179,7 @@ func TestAnalyticsValidationIsolationAndPending(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			h := h.with(t)
 			rec := h.do("GET", base+tc.path, session, nil, nil)
 			if rec.Code != http.StatusBadRequest || decode[struct {
 				Error struct {

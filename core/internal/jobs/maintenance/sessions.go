@@ -21,6 +21,9 @@ type PurgeSessionsWorker struct {
 
 func (w *PurgeSessionsWorker) Work(ctx context.Context, _ *river.Job[queue.PurgeSessions]) error {
 	n, err := w.Maintenance.PurgeExpiredSessions(ctx, w.Now())
+	if err != nil {
+		return err
+	}
 	w.Log.InfoContext(ctx, "purged expired sessions", "rows", n)
-	return err
+	return nil
 }

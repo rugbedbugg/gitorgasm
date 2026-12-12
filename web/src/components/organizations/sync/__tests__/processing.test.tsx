@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/api';
 import { processing, settled, syncStatus } from '@/test/fixtures/sync';
+import { unhandled } from '@/test/unhandled';
 
 import { processingProgress } from '../processing';
 import { processingMessage } from '../processing-message';
@@ -157,9 +158,10 @@ describe('sync polling', () => {
   );
   const respond = (...statuses: ReturnType<typeof syncStatus>[]) => {
     let call = 0;
-    return vi.spyOn(api, 'request').mockImplementation(async () => ({
-      data: statuses[Math.min(call++, statuses.length - 1)],
-    }));
+    return vi.spyOn(api, 'request').mockImplementation(async config => {
+      if (!config.url?.endsWith('/sync')) return unhandled(config);
+      return { data: statuses[Math.min(call++, statuses.length - 1)] };
+    });
   };
   const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 

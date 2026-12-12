@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -86,7 +85,7 @@ func TestAdministrationAuditIsTenantScopedOrderedAndPaged(t *testing.T) {
 		t.Fatalf("audit revoked grant = %d %s", rec.Code, rec.Body)
 	}
 	var unchanged int
-	if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_events`).Scan(&unchanged); err != nil || unchanged != 107 {
+	if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FROM audit_events`).Scan(&unchanged); err != nil || unchanged != 107 {
 		t.Fatalf("audit reads mutated history = %d (%v)", unchanged, err)
 	}
 }

@@ -9,8 +9,9 @@ DELETE FROM webhook_deliveries WHERE delivery_id IN (
      AND (processed_at IS NOT NULL OR received_at < sqlc.arg(unprocessed_before)::timestamptz)
    LIMIT sqlc.arg(batch)::bigint);
 
--- name: ActiveInstallationIDs :many
-SELECT github_id FROM installations WHERE deleted_at IS NULL AND suspended_at IS NULL ORDER BY github_id;
+-- name: LiveInstallations :many
+-- Suspended installations stay listed: only a live GitHub read can lift a stored suspension.
+SELECT github_id, (suspended_at IS NOT NULL)::boolean AS suspended FROM installations WHERE deleted_at IS NULL ORDER BY github_id;
 
 -- name: InstallationSyncFreshness :one
 -- sqlc types aggregate timestamps as interface{}: min() over no rows is NULL.

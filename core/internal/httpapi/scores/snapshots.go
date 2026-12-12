@@ -4,12 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
+
+	urlquery "github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/query"
 
 	"github.com/jackc/pgx/v5"
 
@@ -46,16 +45,10 @@ var ScoreSorts = []string{"rank", "name", "commits", "pull_requests", "reviews",
 
 // readBoardParams validates the view, page, per_page and q query parameters.
 func readBoardParams(w http.ResponseWriter, r *http.Request) (boardParams, bool) {
-	params, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(r.URL.RawQuery) > 4096 {
-		response.Error(w, r, http.StatusBadRequest, "invalid_query", "query parameters are malformed")
+	params, err := urlquery.Allowed(r.URL.RawQuery, "view", "page", "per_page", "q", "sort", "order")
+	if err != nil {
+		response.Error(w, r, http.StatusBadRequest, "invalid_query", err.Error())
 		return boardParams{}, false
-	}
-	for key, values := range params {
-		if (key != "view" && key != "page" && key != "per_page" && key != "q" && key != "sort" && key != "order") || len(values) != 1 {
-			response.Error(w, r, http.StatusBadRequest, "invalid_query", "query parameters are unknown or repeated")
-			return boardParams{}, false
-		}
 	}
 	board := boardParams{View: scores.ViewContributors}
 	if params.Has("view") {
@@ -65,12 +58,11 @@ func readBoardParams(w http.ResponseWriter, r *http.Request) (boardParams, bool)
 		response.Error(w, r, http.StatusBadRequest, "invalid_query", "view must be contributors, repositories or teams")
 		return boardParams{}, false
 	}
-	search := params.Get("q")
-	if !utf8.ValidString(search) || strings.ContainsFunc(search, unicode.IsControl) || utf8.RuneCountInString(search) > 100 {
-		response.Error(w, r, http.StatusBadRequest, "invalid_query", "q must be valid UTF-8 of at most 100 characters without control characters")
+	board.Search, err = urlquery.Search(params.Get("q"))
+	if err != nil {
+		response.Error(w, r, http.StatusBadRequest, "invalid_query", err.Error())
 		return boardParams{}, false
 	}
-	board.Search = strings.TrimSpace(search)
 	board.Page, err = paging.Parse(params)
 	if err != nil {
 		paging.WriteError(w, r)

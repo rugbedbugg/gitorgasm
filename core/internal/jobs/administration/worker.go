@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
@@ -38,6 +39,34 @@ const administrationLockKey = `hashtextextended('gitorgasm:administration:' || $
 
 var errExecution = errors.New("organization administration execution failed")
 
+// executionFailure keeps the cause for a redacted log line while River only ever sees errExecution.
+type executionFailure struct{ cause error }
+
+func (*executionFailure) Error() string        { return errExecution.Error() }
+func (*executionFailure) Is(target error) bool { return target == errExecution }
+
+func failed(cause error) error {
+	if _, ok := errors.AsType[*executionFailure](cause); ok {
+		return cause
+	}
+	return &executionFailure{cause: cause}
+}
+
+// failureAttrs describes a failure by fixed codes only; upstream and SQL messages may carry credentials or data.
+func failureAttrs(err error) []any {
+	if failure, ok := errors.AsType[*executionFailure](err); ok {
+		err = failure.cause
+	}
+	attrs := []any{"failure", execution.GitHubFailureCode(err)}
+	if api, ok := errors.AsType[*github.APIError](err); ok {
+		attrs = append(attrs, "github_operation", api.Operation, "github_status", api.Status)
+	}
+	if pg, ok := errors.AsType[*pgconn.PgError](err); ok {
+		attrs = append(attrs, "sqlstate", pg.Code)
+	}
+	return attrs
+}
+
 func (w *Worker) Work(ctx context.Context, job *river.Job[queue.AdministerOrganization]) error {
 	installationID := job.Args.InstallationID
 	err := execution.WithSessionLock(ctx, w.Pool, administrationLockKey, installationID, func(conn *pgxpool.Conn) error {
@@ -50,5 +79,13 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[queue.AdministerOrgani
 		return snooze // No durable claim and no external request has occurred.
 	}
 	// Neither PostgreSQL nor upstream errors (which may contain credentials) enter River logs.
+	if w.Log != nil {
+		attrs := []any{"operation_id", job.Args.OperationID, "installation_id", installationID}
+		if job.JobRow != nil {
+			attrs = append(attrs, "job_id", job.ID)
+		}
+		attrs = append(attrs, failureAttrs(err)...)
+		w.Log.ErrorContext(ctx, "administration job failed", attrs...)
+	}
 	return errExecution
 }

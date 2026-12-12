@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { NuqsTestingAdapter, type OnUrlUpdateFunction } from 'nuqs/adapters/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { syncStatus } from '@/test/fixtures/sync';
 
@@ -49,6 +49,15 @@ function run(overview: Overview, search = '') {
   return onUrlUpdate;
 }
 
+// Runs every pending timer and effect, so a URL update that was coming has landed by the assertion.
+async function settle() {
+  await act(() => vi.advanceTimersByTimeAsync(1000));
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 describe('usePeriodFallback', () => {
   it('widens an empty default period to the smallest one with the last activity', async () => {
     const onUrlUpdate = run(quiet);
@@ -56,16 +65,25 @@ describe('usePeriodFallback', () => {
     expect(onUrlUpdate.mock.calls[0][0].searchParams.get('period')).toBe('90d');
   });
 
+  it('lands its update within the settle window', async () => {
+    vi.useFakeTimers();
+    const onUrlUpdate = run(quiet);
+    await settle();
+    expect(onUrlUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it('leaves a period someone picked alone', async () => {
+    vi.useFakeTimers();
     const onUrlUpdate = run(quiet, '?period=7d');
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await settle();
     expect(onUrlUpdate).not.toHaveBeenCalled();
   });
 
   it('keeps the default when it has activity or nothing was ever recorded', async () => {
+    vi.useFakeTimers();
     const busy = run({ ...quiet, counts: { ...zero, commit: 3 } });
     const never = run({ ...quiet, last_activity_at: null });
-    await new Promise(resolve => setTimeout(resolve, 50));
+    await settle();
     expect(busy).not.toHaveBeenCalled();
     expect(never).not.toHaveBeenCalled();
   });

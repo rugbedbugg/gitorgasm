@@ -26,6 +26,8 @@ export function errorMessage(error: unknown, fallback: string): string {
       return 'GitHub denied access to verify your organization owner permissions.';
     case 'organization_not_found':
       return "We couldn't find this organization, or you don't have access to it.";
+    default:
+      break;
   }
   if (error.status === 401) return SESSION_ENDED;
   if (isServiceUnavailable(error)) return SERVICE_UNAVAILABLE;

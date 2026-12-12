@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"slices"
 	"strconv"
 	"testing"
@@ -120,7 +119,7 @@ func TestSyncRequestChecksOriginAndDeduplicates(t *testing.T) {
 		t.Fatalf("first=%v second=%v", first, second)
 	}
 	var audits int
-	if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE action = 'installation.sync_requested'`).Scan(&audits); err != nil || audits != 2 {
+	if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FROM audit_events WHERE action = 'installation.sync_requested'`).Scan(&audits); err != nil || audits != 2 {
 		t.Fatalf("audit rows = %d (%v), want 2", audits, err)
 	}
 	if rec := h.do("POST", "/v1/organizations/globex/sync", s, nil, origin); rec.Code != 404 {

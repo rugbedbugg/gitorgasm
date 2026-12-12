@@ -76,7 +76,7 @@ func TestOpenWaitsForDatabaseThatStartsLate(t *testing.T) {
 	late.Host = addr
 
 	started := time.Now()
-	pool, err := Open(context.Background(), late.String(), Limits{MaxConns: 1})
+	pool, err := Open(t.Context(), late.String(), Limits{MaxConns: 1})
 	if err != nil {
 		t.Fatalf("Open should wait for the database: %v", err)
 	}
@@ -92,7 +92,7 @@ func TestOpenFailsFastOnWrongPassword(t *testing.T) {
 	bad.User = url.UserPassword(u.User.Username(), "not-the-password")
 
 	started := time.Now()
-	pool, err := Open(context.Background(), bad.String(), Limits{MaxConns: 1})
+	pool, err := Open(t.Context(), bad.String(), Limits{MaxConns: 1})
 	if err == nil {
 		pool.Close()
 		t.Fatal("wrong password must fail")
@@ -105,7 +105,7 @@ func TestOpenFailsFastOnWrongPassword(t *testing.T) {
 func TestRetryUntilReadyStopsOnNonRetryableError(t *testing.T) {
 	calls := 0
 	fatal := errors.New("bad credentials")
-	err := retryUntilReady(context.Background(),
+	err := retryUntilReady(t.Context(),
 		func(context.Context) error { calls++; return fatal },
 		func(error) bool { return false }, time.Millisecond)
 	if !errors.Is(err, fatal) || calls != 1 {
@@ -114,7 +114,7 @@ func TestRetryUntilReadyStopsOnNonRetryableError(t *testing.T) {
 }
 
 func TestRetryUntilReadyReportsLastErrorAtDeadline(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
 	defer cancel()
 	want := errors.New("connection refused")
 	err := retryUntilReady(ctx,

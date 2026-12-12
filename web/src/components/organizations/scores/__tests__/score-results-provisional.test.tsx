@@ -8,6 +8,9 @@ import { checkpoint, processing, syncStatus } from '@/test/fixtures/sync';
 import { processingProgress } from '../../sync';
 import { ScoreResults } from '../results';
 
+// The search field keeps its own status region mounted; these tests are about the score notice.
+const NOTICE = { name: (name: string) => name !== 'Search progress' };
+
 const progress = processingProgress(
   syncStatus({
     processing: processing({
@@ -54,11 +57,13 @@ describe('ScoreResults early results under pending and stale copy', () => {
     'keeps %s copy, adds the early-results notice, and lists checkpoints once',
     (_, flags, copy) => {
       show(flags);
-      expect(screen.getAllByRole('status')).toHaveLength(1);
-      expect(screen.getByRole('status')).toHaveTextContent(copy);
-      expect(screen.getByRole('status')).toHaveTextContent('Final scores will replace them.');
+      expect(screen.getAllByRole('status', NOTICE)).toHaveLength(1);
+      expect(screen.getByRole('status', NOTICE)).toHaveTextContent(copy);
+      expect(screen.getByRole('status', NOTICE)).toHaveTextContent(
+        'Final scores will replace them.'
+      );
       const group = screen.getByRole('group', { name: 'Repositories being collected now' });
-      expect(screen.getByRole('status')).not.toContainElement(group);
+      expect(screen.getByRole('status', NOTICE)).not.toContainElement(group);
       expect(group).toHaveTextContent('Pull requests');
       expect(screen.getByText('alice')).toBeInTheDocument();
     }
@@ -66,10 +71,10 @@ describe('ScoreResults early results under pending and stale copy', () => {
 
   it('keeps stale copy and the early-results notice when nothing is processing', () => {
     show({ stale: true, idle: true });
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(screen.getByRole('status', NOTICE)).toHaveTextContent(
       'These results use older data. New scores load when they are ready.'
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Final scores will replace them.');
+    expect(screen.getByRole('status', NOTICE)).toHaveTextContent('Final scores will replace them.');
   });
 
   it('labels early results in the header badge', () => {
@@ -79,7 +84,7 @@ describe('ScoreResults early results under pending and stale copy', () => {
 
   it('adds no provisional wording for non-provisional pending results', () => {
     show({ pending: true, provisional: false });
-    expect(screen.getByRole('status')).not.toHaveTextContent(/early results/i);
+    expect(screen.getByRole('status', NOTICE)).not.toHaveTextContent(/early results/i);
     expect(screen.queryByText('Early results')).not.toBeInTheDocument();
     expect(screen.getByText('Updating')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Repositories being collected now' })).toBeVisible();

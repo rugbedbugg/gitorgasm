@@ -56,7 +56,7 @@ func TestCollectRejectsMalformedPageAndCallbackFailure(t *testing.T) {
 		}
 	})
 	failure := errors.New("storage failed")
-	err := Collect(context.Background(), c.Installation(42), 99, "org", "repo", testWindow(t), models.ContributionCursor{}, Options{}, func(models.ContributionPage) error { return failure })
+	err := Collect(t.Context(), c.Installation(42), 99, "org", "repo", testWindow(t), models.ContributionCursor{}, Options{}, func(models.ContributionPage) error { return failure })
 	if !errors.Is(err, failure) {
 		t.Fatalf("callback failure swallowed: %v", err)
 	}

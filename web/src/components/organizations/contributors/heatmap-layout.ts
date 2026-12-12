@@ -20,18 +20,20 @@ export function firstWeekday(day: string): number {
 
 // One label per column where a new month starts, read from the first day in that column.
 export function monthLabels(days: readonly { date: string }[]): MonthLabel[] {
-  if (!days.length) return [];
-  const offset = firstWeekday(days[0].date);
+  const start = days[0];
+  if (!start) return [];
+  const offset = firstWeekday(start.date);
   const columns = Math.ceil((days.length + offset) / 7);
   const labels: MonthLabel[] = [];
   let previous = '';
   for (let column = 0; column < columns; column++) {
-    const day = parseUtcDay(days[Math.max(0, column * 7 - offset)].date);
+    const day = parseUtcDay(days[Math.max(0, column * 7 - offset)]?.date ?? '');
     const label = day ? monthFormat.format(day) : '';
     if (label !== previous) labels.push({ column, label });
     previous = label;
   }
   // A partial first month next to the second label would overlap it.
-  if (labels.length > 1 && labels[1].column - labels[0].column < 3) labels.shift();
+  const [firstLabel, secondLabel] = labels;
+  if (firstLabel && secondLabel && secondLabel.column - firstLabel.column < 3) labels.shift();
   return labels;
 }

@@ -393,7 +393,7 @@ func newAdminFixture(t *testing.T, f *orgGitHub) *adminFixture {
 	srv := httptest.NewServer(f.handler())
 	t.Cleanup(srv.Close)
 	pool := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	inst := &models.Installation{ID: instID, RepositorySelection: "all", Account: &models.Account{ID: 100, Login: "acme", Type: "Organization"}}
 	if err := tenancy.UpsertInstallation(ctx, pool, inst); err != nil {
 		t.Fatal(err)
@@ -437,7 +437,7 @@ func (a *adminFixture) submit(t *testing.T, body string) string {
 		}
 	}
 	id := secure.RandomToken()
-	ctx := context.Background()
+	ctx := t.Context()
 	err = store.WithInstallation(ctx, a.pool, a.userID, instID, func(tx pgx.Tx) error {
 		_, _, err := adminstore.InsertOperation(ctx, tx, adminstore.NewOperation{
 			ID: id, InstallationID: instID, AccountID: 100, ActorUserID: a.userID, SessionHash: secure.Hash(actorSession),
@@ -462,7 +462,7 @@ func (a *adminFixture) run(ctx context.Context, t *testing.T, id string) {
 // results returns the operation status and "login=status:code" for every target in order.
 func (a *adminFixture) results(t *testing.T, id string) (string, string) {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	var status string
 	if err := a.pool.QueryRow(ctx, `SELECT status FROM administration_operations WHERE id = $1`, id).Scan(&status); err != nil {
 		t.Fatal(err)

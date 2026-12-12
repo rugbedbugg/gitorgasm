@@ -2,7 +2,6 @@ package identity
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -17,7 +16,7 @@ import (
 
 func TestLookupSessionCredentialRequiresExactActorSessionAndExpiry(t *testing.T) {
 	pool := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	userID, err := UpsertUser(ctx, pool, &models.User{ID: 1, Login: "actor"})
 	if err != nil {
 		t.Fatal(err)

@@ -84,7 +84,7 @@ func (r *targetRunner) open() (bool, error) {
 		return true, nil // A deleted/missing receipt cannot authorize any work.
 	}
 	if err != nil {
-		return false, errExecution
+		return false, failed(err)
 	}
 	if r.op.Status == "ready" || r.op.Status == "completed" || r.op.Status == "interrupted" {
 		return true, nil
@@ -100,7 +100,7 @@ func (r *targetRunner) claim() (bool, error) {
 		return err
 	})
 	if err != nil {
-		return false, errExecution
+		return false, failed(err)
 	}
 	if !claimed {
 		// The exclusive lock excludes a live executor. A previous claim means interruption,
@@ -121,7 +121,7 @@ func (r *targetRunner) interrupt() error {
 	if err := store.WithWorker(cleanup, r.worker.Pool, r.installationID, func(tx pgx.Tx) error {
 		return adminstore.FinalizeOperation(cleanup, tx, r.id, "interrupted", r.remainingCode)
 	}); err != nil {
-		return errExecution
+		return failed(err)
 	}
 	return nil
 }
@@ -185,7 +185,7 @@ func (r *targetRunner) setRemaining(outcome targetOutcome) {
 func (r *targetRunner) runPlan() (bool, error) {
 	for position, target := range r.op.Results {
 		if stop, err := r.cancelled(); err != nil {
-			return false, errExecution
+			return false, failed(err)
 		} else if stop {
 			return false, nil
 		}
@@ -195,7 +195,7 @@ func (r *targetRunner) runPlan() (bool, error) {
 		}
 		prepared, outcome, err := r.worker.precheck(r.ctx, &r.op, access, target)
 		if err != nil {
-			return false, errExecution
+			return false, failed(err)
 		}
 		if !r.active() {
 			return false, nil
@@ -208,7 +208,7 @@ func (r *targetRunner) runPlan() (bool, error) {
 			if err := r.withWorker(func(tx pgx.Tx) error {
 				return adminstore.SetPrediction(r.ctx, tx, r.id, position, prediction.status, prediction.code)
 			}); err != nil {
-				return false, errExecution
+				return false, failed(err)
 			}
 		}
 		if outcome.stop {
@@ -222,7 +222,7 @@ func (r *targetRunner) runPlan() (bool, error) {
 func (r *targetRunner) runTargets() (bool, error) {
 	for position, target := range r.op.Results {
 		if stop, err := r.cancelled(); err != nil {
-			return false, errExecution
+			return false, failed(err)
 		} else if stop {
 			return false, nil
 		}
@@ -232,7 +232,7 @@ func (r *targetRunner) runTargets() (bool, error) {
 		}
 		prepared, outcome, err := r.worker.precheck(r.ctx, &r.op, access, target)
 		if err != nil {
-			return false, errExecution
+			return false, failed(err)
 		}
 		if !r.active() {
 			return false, nil
@@ -244,7 +244,7 @@ func (r *targetRunner) runTargets() (bool, error) {
 				return false, nil
 			}
 			if stop, err := r.cancelled(); err != nil {
-				return false, errExecution
+				return false, failed(err)
 			} else if stop {
 				return false, nil
 			}
@@ -258,31 +258,19 @@ func (r *targetRunner) runTargets() (bool, error) {
 				if stop, checkErr := r.cancelled(); checkErr == nil && stop {
 					return false, nil
 				}
-				return false, errExecution
+				return false, failed(err)
 			}
 			outcome = r.worker.writeTarget(r.ctx, &r.op, access, prepared)
 		}
+		// Record a known outcome before checking the job context: GitHub may already have applied
+		// the write, and dropping it here would report the target as unknown.
+		if outcome.status != "" {
+			if err := r.recordOutcome(position, outcome); err != nil {
+				return false, failed(err)
+			}
+		}
 		if !r.active() {
 			return false, nil
-		}
-		if outcome.status != "" {
-			err := r.withWorker(func(tx pgx.Tx) error {
-				if err := adminstore.FinishTarget(r.ctx, tx, r.id, position, outcome.status, outcome.code, outcome.resultID, outcome.resultSlug); err != nil {
-					return err
-				}
-				if outcome.status != "succeeded" && outcome.status != "invited" {
-					return nil
-				}
-				client, err := execution.InsertClient(r.ctx, r.worker.Pool)
-				if err != nil {
-					return err
-				}
-				_, err = client.InsertTx(r.ctx, tx, queue.SyncPeople{InstallationID: r.op.InstallationID}, nil)
-				return err
-			})
-			if err != nil {
-				return false, errExecution
-			}
 		}
 		if outcome.stop {
 			r.setRemaining(outcome)
@@ -290,6 +278,30 @@ func (r *targetRunner) runTargets() (bool, error) {
 		}
 	}
 	return true, nil
+}
+
+func (r *targetRunner) recordOutcome(position int, outcome targetOutcome) error {
+	record := func(ctx context.Context, tx pgx.Tx) error {
+		if err := adminstore.FinishTarget(ctx, tx, r.id, position, outcome.status, outcome.code, outcome.resultID, outcome.resultSlug); err != nil {
+			return err
+		}
+		if outcome.status != "succeeded" && outcome.status != "invited" {
+			return nil
+		}
+		client, err := execution.InsertClient(ctx, r.worker.Pool)
+		if err != nil {
+			return err
+		}
+		_, err = client.InsertTx(ctx, tx, queue.SyncPeople{InstallationID: r.op.InstallationID}, nil)
+		return err
+	}
+	if r.active() {
+		return r.withWorker(func(tx pgx.Tx) error { return record(r.ctx, tx) })
+	}
+	// Like interrupt, this avoids the ended job context and the lock connection it may have broken.
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(r.ctx), 5*time.Second)
+	defer cancel()
+	return store.WithWorker(cleanup, r.worker.Pool, r.installationID, func(tx pgx.Tx) error { return record(cleanup, tx) })
 }
 
 func (r *targetRunner) finalize(status string) error {
@@ -300,7 +312,7 @@ func (r *targetRunner) finalize(status string) error {
 			if stop, checkErr := r.cancelled(); checkErr == nil && stop {
 				return nil
 			}
-			return errExecution
+			return failed(err)
 		}
 		r.finalized = true
 		return nil
@@ -308,7 +320,7 @@ func (r *targetRunner) finalize(status string) error {
 	if err := r.withWorker(func(tx pgx.Tx) error {
 		return adminstore.FinalizeOperation(r.ctx, tx, r.id, "completed", "")
 	}); err != nil {
-		return errExecution
+		return failed(err)
 	}
 	r.finalized = true
 	return nil

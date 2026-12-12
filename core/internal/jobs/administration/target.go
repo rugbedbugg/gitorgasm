@@ -2,6 +2,7 @@ package administration
 
 import (
 	"context"
+	"errors"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/administration"
 	"github.com/upayanmazumder/gitorgasm/core/internal/github/models"
@@ -29,7 +30,7 @@ func (w *Worker) precheck(ctx context.Context, op *adminstore.Execution, access 
 	var p preparedTarget
 	if target.TargetKind == administration.TargetLogin {
 		if target.Login == nil {
-			return p, targetOutcome{}, errExecution
+			return p, targetOutcome{}, failed(errors.New("login target has no login"))
 		}
 		user, err := w.GitHub.UserByLogin(ctx, access.Token, *target.Login)
 		if err != nil {
@@ -53,6 +54,6 @@ func (w *Worker) precheck(ctx context.Context, op *adminstore.Execution, access 
 	case administration.KindTeamCreate, administration.KindTeamUpdate, administration.KindTeamDelete:
 		return w.precheckTeam(ctx, op, access, target.TargetRef, p)
 	default:
-		return p, targetOutcome{}, errExecution
+		return p, targetOutcome{}, failed(errors.New("unknown operation kind"))
 	}
 }

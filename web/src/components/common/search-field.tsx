@@ -50,11 +50,15 @@ export function SearchField({ label, value, updating = false, onChange, onClear 
             </InputGroupAddon>
           )}
         </InputGroup>
-        {updating && (
-          <div id={statusId} role="status">
-            <StatusLabel tone="working">Updating</StatusLabel>
-          </div>
-        )}
+        {/* Stays mounted so screen readers announce the text when it arrives. Idle, it takes no space. */}
+        <div
+          id={statusId}
+          role="status"
+          aria-label="Search progress"
+          className={updating ? undefined : 'sr-only'}
+        >
+          {updating && <StatusLabel tone="working">Updating</StatusLabel>}
+        </div>
       </div>
     </Field>
   );

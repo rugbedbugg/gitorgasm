@@ -124,7 +124,7 @@ src/
     text.ts             # pluralize, displayLogin
   constants/            # App-wide constants (no logic)
     api.ts              # API_TIMEOUT_MS, QUERY_STALE_TIME_MS, QUERY_GC_TIME_MS
-    env.ts              # IS_PRODUCTION, IS_DEVELOPMENT, IS_TEST
+    env.ts              # IS_DEVELOPMENT
     index.ts
   test/
     setup.ts            # Vitest global setup (@testing-library/jest-dom)
@@ -167,7 +167,7 @@ Keep `src/app/` for route entry points, layouts, metadata, and route-specific fr
 - Keep one concern per file. Extract a cohesive component or helper when a file grows.
 - Keep route-specific state near its feature. Put shared hooks in `src/hooks/` and shared pure functions in `src/lib/`.
 - Reuse existing components and variants instead of creating duplicates.
-- `src/components/react-bits/` holds [React Bits](https://reactbits.dev) components installed with `npx shadcn@latest add @react-bits/<Name>-TS-TW`. This is vendored upstream source. Keep changes minimal and mark each one `Local patch`, so it is easy to re-apply after an update. The folder is excluded from ESLint and exempt from the line target. Import it through the barrel, and wrap it in small feature components.
+- `src/components/react-bits/` holds [React Bits](https://reactbits.dev) components installed with `npx shadcn@latest add @react-bits/<Name>-TS-TW`. This is vendored upstream source. Keep changes minimal and mark each one `Local patch`, so it is easy to re-apply after an update. The folder is excluded from ESLint and exempt from the line target. Load each component lazily from its own file, so one effect does not pull in the others, and wrap it in small feature components.
 - Homepage React Bits source URLs and local patches are recorded in `README.md`. The upstream license stays beside the vendors.
 
 ### Comments

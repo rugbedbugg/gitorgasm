@@ -89,13 +89,42 @@ pub enum ZeroPointKind {
 }
 
 impl ZeroPointKind {
+    /// Every condition kind in declaration order, so `ALL[k.index()] == k`.
+    pub(crate) const ALL: [Self; 5] = [
+        Self::SelfReview,
+        Self::SelfMerge,
+        Self::BotActivity,
+        Self::IssueClosedNoPr,
+        Self::PrClosedNoMerge,
+    ];
+
     /// Number of zero-point condition kinds.
-    pub(crate) const COUNT: usize = 5;
+    pub(crate) const COUNT: usize = Self::ALL.len();
 
     pub(crate) const fn index(self) -> usize {
         self as usize
     }
 }
+
+// A variant added without updating ALL fails the build instead of indexing past the zero table.
+const _: () = {
+    let mut i = 0;
+    while i < ZeroPointKind::COUNT {
+        assert!(
+            ZeroPointKind::ALL[i].index() == i,
+            "ZeroPointKind::ALL is out of declaration order"
+        );
+        i += 1;
+    }
+    // No wildcard: a new variant stops compiling here until it is added to ALL.
+    match ZeroPointKind::SelfReview {
+        ZeroPointKind::SelfReview
+        | ZeroPointKind::SelfMerge
+        | ZeroPointKind::BotActivity
+        | ZeroPointKind::IssueClosedNoPr
+        | ZeroPointKind::PrClosedNoMerge => {}
+    }
+};
 
 /// A zero-point condition and whether it is enabled.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -1,3 +1,5 @@
+import { humanizeKey } from '@/utils/text';
+
 import type { AuditAction, AuditActionFilter } from './types';
 
 export const AUDIT_ACTIONS = [
@@ -13,8 +15,7 @@ export const AUDIT_ACTIONS = [
 ] as const;
 
 function label(action: AuditAction): string {
-  const text = action.replace('organization.', '').replaceAll('_', ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return humanizeKey(action.replace('organization.', ''));
 }
 
 export const ACTION_OPTIONS: { value: AuditActionFilter; label: string }[] = [

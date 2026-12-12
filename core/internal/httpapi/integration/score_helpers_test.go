@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"fmt"
@@ -27,7 +26,7 @@ func newScoreFixture(t *testing.T) (*harness, string, string, time.Time, func(in
 	alice := h.addSession(h.userID(1), "score-owner")
 	fixture.set(func(f *adminGitHub) { f.roles["score-owner"] = "admin" })
 	bob := h.seedTenant(2, "globex", 200, 20, "secret")
-	ctx := context.Background()
+	ctx := t.Context()
 	start := time.Now().UTC().Add(-4 * time.Hour).Truncate(time.Second)
 	publish := func(instID, repoID, userID int64, login string, moments ...time.Time) int64 {
 		t.Helper()

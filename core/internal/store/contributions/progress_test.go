@@ -1,7 +1,6 @@
 package contributions_test
 
 import (
-	"context"
 	"encoding/json"
 	"testing"
 	"time"
@@ -15,7 +14,7 @@ import (
 
 func TestPendingRunKindKeepsPausedPassAheadOfNewerSourceWork(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	assertKind := func(want string, at ...time.Time) {
 		t.Helper()
 		now := sourceTime

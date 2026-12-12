@@ -99,8 +99,8 @@ fmt: ## Format all code (each language with the config next to its code)
 
 .PHONY: lint
 lint: ## Lint and format-check all code
-	cd $(CORE) && $(GOLANGCI) fmt --diff ./... && go vet ./... && $(GOLANGCI) run ./...
-	cd $(BENCH)/go && $(GOLANGCI) fmt --diff ./... && go vet ./...
+	cd $(CORE) && $(GOLANGCI) fmt --diff ./... && go vet ./... && $(GOLANGCI) run ./... && $(SQLC) diff && $(SQLC) compile && go mod tidy -diff
+	cd $(BENCH)/go && $(GOLANGCI) fmt --diff ./... && go vet ./... && $(GOLANGCI) run ./... && go mod tidy -diff
 	cd $(BENCH)/rust && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings
 	cd $(SCORING) && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings
 	cd $(WEB) && pnpm gen:api && git diff --exit-code src/api/generated && pnpm lint && pnpm knip && pnpm typecheck && pnpm format:check
@@ -109,10 +109,11 @@ lint: ## Lint and format-check all code
 
 .PHONY: test-go
 test-go: db score-bin ## Go tests against an isolated database per test
-	cd $(CORE) && SCORING_BIN="$(SCORE_DEV_BIN)" go test -race -count=1 ./...
+	cd $(CORE) && SCORING_BIN="$(SCORE_DEV_BIN)" go test -race -shuffle=on -count=1 ./...
 
 .PHONY: test
 test: test-go ## Run all tests
+	cd $(BENCH)/go && go test -race -count=1 ./... && go test -run='^$$' -bench=. -benchtime=1x ./...
 	cd $(BENCH)/rust && cargo test --locked
 	cd $(SCORING) && cargo test --locked
 	cd $(WEB) && SKIP_ENV_VALIDATION=true pnpm test

@@ -1,7 +1,6 @@
 package administration_test
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -16,9 +15,9 @@ import (
 func (f fixture) cancel(t *testing.T, actor, installation int64, id string) (adminstore.Operation, error) {
 	t.Helper()
 	var op adminstore.Operation
-	err := pgx.BeginFunc(context.Background(), f.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginFunc(t.Context(), f.pool, func(tx pgx.Tx) error {
 		var err error
-		op, err = adminstore.CancelOperation(context.Background(), tx, actor, installation, id, "fixture-request")
+		op, err = adminstore.CancelOperation(t.Context(), tx, actor, installation, id, "fixture-request")
 		return err
 	})
 	return op, err
@@ -28,7 +27,7 @@ func TestCancellationQueuedReadyAndTerminalReplay(t *testing.T) {
 	for _, state := range []string{"queued_execute", "queued_plan", "ready_plan"} {
 		t.Run(state, func(t *testing.T) {
 			f := newFixture(t)
-			ctx := context.Background()
+			ctx := t.Context()
 			in := f.input(1)
 			if state != "queued_execute" {
 				in.Mode = "plan"
@@ -78,7 +77,7 @@ func TestCancellationQueuedReadyAndTerminalReplay(t *testing.T) {
 
 func TestCancellationBetweenTargetsPreservesSuccessAndUnknownBoundary(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, true)
 	if _, err := adminstore.ClaimOperation(ctx, f.pool, op.ID); err != nil {
 		t.Fatal(err)
@@ -120,7 +119,7 @@ func TestCancellationBetweenTargetsPreservesSuccessAndUnknownBoundary(t *testing
 
 func TestCancellationRowLockPreventsConcurrentStart(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, true)
 	if _, err := adminstore.ClaimOperation(ctx, f.pool, op.ID); err != nil {
 		t.Fatal(err)
@@ -154,7 +153,7 @@ func TestCancellationRowLockPreventsConcurrentStart(t *testing.T) {
 
 func TestPlanningCancellationAndRollback(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	in := f.input(1)
 	in.Mode = "plan"
 	op := f.insertIntent(t, in, true)
@@ -193,7 +192,7 @@ func TestPlanningCancellationAndRollback(t *testing.T) {
 
 func TestFirstTerminalAuditsExactlyOnceAndMetadataPrivacy(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, false)
 	if _, err := adminstore.ClaimOperation(ctx, f.pool, op.ID); err != nil {
 		t.Fatal(err)
@@ -247,7 +246,7 @@ func TestAuditFailureAtomicallyRollsBackTargetAndFinalization(t *testing.T) {
 	for _, action := range []string{"organization.administration_item", "organization.administration_completed"} {
 		t.Run(action, func(t *testing.T) {
 			f := newFixture(t)
-			ctx := context.Background()
+			ctx := t.Context()
 			op := f.insert(t, 1, false)
 			if _, err := adminstore.ClaimOperation(ctx, f.pool, op.ID); err != nil {
 				t.Fatal(err)
@@ -286,7 +285,7 @@ func TestAuditFailureAtomicallyRollsBackTargetAndFinalization(t *testing.T) {
 
 func TestCancellationAuditFailureRollsBackRequestAndTargets(t *testing.T) {
 	f := newFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	op := f.insert(t, 1, true)
 	f.exec(t, `ALTER TABLE audit_events ADD CONSTRAINT fixture_reject_cancel CHECK (action <> 'organization.administration_cancelled')`)
 	if _, err := f.cancel(t, f.actor, 10, op.ID); err == nil {

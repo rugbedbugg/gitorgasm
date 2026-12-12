@@ -18,7 +18,7 @@ import (
 
 func TestRotateKeyDryRunPreservesCredentialsAndRealRunFinishes(t *testing.T) {
 	pool := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	oldKey := bytes.Repeat([]byte{1}, 32)
 	newKey := bytes.Repeat([]byte{2}, 32)
 	old, err := secure.NewKeyring(1, oldKey, nil)
@@ -127,7 +127,7 @@ func TestRotateKeyRejectsTenantLoginsBeforeReportingRemaining(t *testing.T) {
 			t.Setenv("DATABASE_URL", login.url)
 			var output bytes.Buffer
 			log := slog.New(slog.NewTextHandler(&output, nil))
-			if err := runRotateKey(context.Background(), log, []string{"--dry-run"}); err == nil || !strings.Contains(err.Error(), "privileged database login") {
+			if err := runRotateKey(t.Context(), log, []string{"--dry-run"}); err == nil || !strings.Contains(err.Error(), "privileged database login") {
 				t.Fatalf("tenant login accepted for credential rotation: %v", err)
 			}
 			if strings.Contains(output.String(), "remaining=") || strings.Contains(output.String(), "rotation complete") {

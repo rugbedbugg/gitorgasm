@@ -1,7 +1,6 @@
 package contributions
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"fmt"
@@ -145,7 +144,7 @@ func TestCollectAllKindsMetadataAndCompleteHistory(t *testing.T) {
 		_, _ = fmt.Fprint(w, body)
 	})
 	got := map[string]models.Contribution{}
-	err := Collect(context.Background(), c.Installation(42), 99, "org", "repo", testWindow(t), models.ContributionCursor{}, Options{}, func(page models.ContributionPage) error {
+	err := Collect(t.Context(), c.Installation(42), 99, "org", "repo", testWindow(t), models.ContributionCursor{}, Options{}, func(page models.ContributionPage) error {
 		for _, event := range page.Events {
 			got[event.EventID] = event
 		}

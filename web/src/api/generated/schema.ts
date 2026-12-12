@@ -1359,6 +1359,7 @@ export interface paths {
          * @description Anonymous. `installation` means Gitorgasm is installed and public repositories are served from
          *     installed data; `report` means a report built from public GitHub data exists; `none` means neither.
          *     Looking an organization up reveals whether the app is installed on it. Invalid logins return 400 `invalid_login`.
+         *     503 `busy` when too many anonymous requests are in flight; retry later.
          */
         get: {
             parameters: {
@@ -1389,6 +1390,7 @@ export interface paths {
                     content?: never;
                 };
                 400: components["responses"]["Error"];
+                503: components["responses"]["Error"];
                 default: components["responses"]["Error"];
             };
         };
@@ -1418,6 +1420,7 @@ export interface paths {
          *     429 `public_report_rate_limited` with `Retry-After` when the allowance of 5 requests per hour per visitor
          *     or of 30 requests per hour per process is spent. The per-visitor allowance applies only when the
          *     deployment can identify the visitor from the forwarded address.
+         *     503 `busy` when too many anonymous requests are in flight; retry later.
          */
         post: {
             parameters: {
@@ -1474,6 +1477,7 @@ export interface paths {
          * Activity of the last 30 days over public repositories
          * @description Anonymous. 404 `public_data_not_found` when the organization has neither installed data nor a finished report.
          *     For installed organizations, `repositories_scanned` and `member_count` are null.
+         *     503 `busy` when too many anonymous requests are in flight; retry later.
          */
         get: {
             parameters: {
@@ -1505,6 +1509,7 @@ export interface paths {
                 };
                 400: components["responses"]["Error"];
                 404: components["responses"]["Error"];
+                503: components["responses"]["Error"];
                 default: components["responses"]["Error"];
             };
         };
@@ -1528,6 +1533,7 @@ export interface paths {
          * @description Anonymous. There is no team board: view=teams returns 400 `invalid_view`. `q` is a case-insensitive literal
          *     substring of the login or repository name. 404 `public_data_not_found` without data; 503 `scores_pending`
          *     while an installed organization has no public snapshot yet.
+         *     503 `busy` when too many anonymous requests are in flight; retry later.
          */
         get: {
             parameters: {
@@ -1596,6 +1602,7 @@ export interface paths {
          * @description Anonymous. Optional q is a trimmed case-insensitive literal substring of full_name, at most 100 Unicode
          *     characters without controls. Ordering follows sort and order, then GitHub ID. 404 `public_data_not_found`
          *     without data.
+         *     503 `busy` when too many anonymous requests are in flight; retry later.
          */
         get: {
             parameters: {
@@ -1642,6 +1649,7 @@ export interface paths {
                 };
                 400: components["responses"]["Error"];
                 404: components["responses"]["Error"];
+                503: components["responses"]["Error"];
                 default: components["responses"]["Error"];
             };
         };

@@ -2,6 +2,7 @@
 package administration
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/github"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/response"
 	"github.com/upayanmazumder/gitorgasm/core/internal/secure"
+	storeadmin "github.com/upayanmazumder/gitorgasm/core/internal/store/administration"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/identity"
 )
 
@@ -28,6 +30,8 @@ type Handler struct {
 	Log              *slog.Logger
 	Now              func() time.Time
 	Search           *SearchGuard
+	// Draining is cancelled when the server starts shutting down; open receipt streams end then.
+	Draining context.Context
 }
 
 func (h *Handler) authorize(w http.ResponseWriter, r *http.Request, u *identity.SessionUser, requireOwner bool) *domain.Access {
@@ -62,10 +66,22 @@ func (h *Handler) authorizeAccess(w http.ResponseWriter, r *http.Request, u *ide
 		if access.Reason != nil {
 			code = *access.Reason
 		}
-		response.Error(w, r, http.StatusForbidden, code, "organization owner access is required")
+		response.Error(w, r, http.StatusForbidden, code, denialMessage(code))
 		return nil
 	}
 	return access
+}
+
+// denialMessage gives each owner-denial reason its own text, so the message never contradicts the code.
+func denialMessage(code string) string {
+	switch code {
+	case "unsupported_account", "members_permission_required":
+		return storeadmin.OutcomeMessage(code)
+	case "installation_suspended":
+		return "The GitHub App installation is suspended."
+	default:
+		return "organization owner access is required"
+	}
 }
 
 func (h *Handler) Capabilities(w http.ResponseWriter, r *http.Request, u *identity.SessionUser) {

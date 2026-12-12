@@ -39,6 +39,11 @@ func UpsertInstallation(ctx context.Context, q store.DBTX, inst *models.Installa
 	})
 }
 
+// SuspendInstallation marks a live installation suspended without touching any other field.
+func SuspendInstallation(ctx context.Context, q store.DBTX, installationID int64, at time.Time) error {
+	return queries.SuspendInstallation(ctx, q, tenancydb.SuspendInstallationParams{InstallationID: installationID, SuspendedAt: at})
+}
+
 // ReplaceUserInstallations removes stale grants while setting GitHub's current access list.
 func ReplaceUserInstallations(ctx context.Context, q store.DBTX, userID int64, installationIDs []int64) error {
 	if err := queries.DeleteStaleUserInstallations(ctx, q, tenancydb.DeleteStaleUserInstallationsParams{

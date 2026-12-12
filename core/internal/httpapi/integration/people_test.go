@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -14,7 +13,7 @@ func TestMirroredInvitationsRetainUnresolvedIdentitiesAndTenantScope(t *testing.
 	alice := h.seedActor(1, "alice", "token-alice")
 	bob := h.seedActor(2, "bob", "token-bob")
 	gh.set(func(f *adminGitHub) { f.roles["token-alice"], f.roles["token-bob"] = "admin", "member" })
-	if _, err := h.pool.Exec(context.Background(), `
+	if _, err := h.pool.Exec(t.Context(), `
 		INSERT INTO organization_invitations (installation_id, github_id, invitee_id, invitee_login, role, invited_at, team_count)
 		VALUES (10, 101, NULL, NULL, 'direct_member', '2026-10-01T00:00:00Z', 0),
 		       (10, 102, 99, 'invited-user', 'direct_member', '2026-10-02T00:00:00Z', 1);
@@ -66,7 +65,7 @@ func TestMirroredMembersRemainAvailableWhenDirectoryReadsFail(t *testing.T) {
 	h, gh := newAdminHarness(t)
 	alice := h.seedActor(1, "alice", "token-alice")
 	gh.set(func(f *adminGitHub) { f.roles["token-alice"] = "admin"; f.directoryStatus = 500 })
-	if _, err := h.pool.Exec(context.Background(), `INSERT INTO organization_members (installation_id, github_user_id, login, role) VALUES (10, 123, 'published-owner', 'admin')`); err != nil {
+	if _, err := h.pool.Exec(t.Context(), `INSERT INTO organization_members (installation_id, github_user_id, login, role) VALUES (10, 123, 'published-owner', 'admin')`); err != nil {
 		t.Fatal(err)
 	}
 	rec := h.do("GET", "/v1/organizations/acme/administration/members", alice, nil, nil)

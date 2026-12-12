@@ -1,7 +1,6 @@
 package jobs_test
 
 import (
-	"context"
 	"errors"
 	"testing"
 	"time"
@@ -81,7 +80,7 @@ func TestSyncSchedulesFullIngestionWhilePriorJobIsClaimed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = claim.Rollback(context.Background()) }()
+	defer func() { _ = claim.Rollback(t.Context()) }()
 	args := queue.IngestContributions{InstallationID: instID}
 	var runningID int64
 	// Mirror River's fetch transition and leave it uncommitted: another snapshot still sees available.

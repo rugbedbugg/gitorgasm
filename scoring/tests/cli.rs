@@ -1,4 +1,10 @@
 //! Checks the score process protocol and query validation.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test helpers fail by panicking"
+)]
 
 use std::io::Write;
 use std::process::{Command, Stdio};
@@ -221,4 +227,34 @@ fn fractional_custom_bounds_preserve_nanoseconds() {
     assert_eq!(data["contributors"][0]["counts"]["commits"], 2);
     assert_eq!(data["contributors"][0]["score"], 2.0);
     assert_eq!(data["repositories"][0]["counts"]["commits"], 2);
+}
+
+#[test]
+fn misspelled_input_keys_are_rejected() {
+    let team = json!({"teamSlug":"dev","teamName":"Development","repositoryName":["org/api"]});
+    let membership = json!({"userId":42,"teamSlug":"dev","teamName":"Development","role":"member"});
+    let mut signal = event("commit", "2026-01-05T10:00:00Z");
+    signal["userName"] = json!("alice");
+    for (name, input) in [
+        (
+            "team",
+            json!({"organization":"org","signals":[],"teams":[team],"memberships":[],"query":{}}),
+        ),
+        (
+            "membership",
+            json!({"organization":"org","signals":[],"memberships":[membership],"query":{}}),
+        ),
+        (
+            "signal",
+            json!({"organization":"org","signals":[signal],"memberships":[],"query":{}}),
+        ),
+    ] {
+        let output = invoke(&input);
+        assert_eq!(output.status.code(), Some(2), "{name}");
+        assert!(output.stdout.is_empty(), "{name}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("unknown field"),
+            "{name}"
+        );
+    }
 }

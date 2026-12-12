@@ -175,6 +175,22 @@ func (q *Queries) ListUserOrganizations(ctx context.Context, db DBTX, userID int
 	return items, nil
 }
 
+const suspendInstallation = `-- name: SuspendInstallation :exec
+UPDATE installations SET suspended_at = coalesce(suspended_at, $1::timestamptz), updated_at = now()
+WHERE github_id = $2::bigint AND deleted_at IS NULL
+`
+
+type SuspendInstallationParams struct {
+	SuspendedAt    time.Time
+	InstallationID int64
+}
+
+// A suspension webhook only narrows access: it never clears deleted_at, and a sync re-reads GitHub for the rest.
+func (q *Queries) SuspendInstallation(ctx context.Context, db DBTX, arg SuspendInstallationParams) error {
+	_, err := db.Exec(ctx, suspendInstallation, arg.SuspendedAt, arg.InstallationID)
+	return err
+}
+
 const upsertInstallation = `-- name: UpsertInstallation :exec
 WITH account AS (
 	INSERT INTO accounts (github_id, login, type, avatar_url)

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 
 import { SignInButton, useSignIn } from '@/components/auth';
 import { EmptyState } from '@/components/common';
@@ -9,7 +9,8 @@ import { routes } from '@/lib/routes';
 export function SignInSection() {
   const { openSignIn } = useSignIn();
   // Opens once when the signed-out visitor lands here; the button reopens it after a dismissal.
-  useEffect(() => openSignIn(routes.organizations), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const open = useEffectEvent(() => openSignIn(routes.organizations));
+  useEffect(() => open(), []);
 
   return (
     <EmptyState

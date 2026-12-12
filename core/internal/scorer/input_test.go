@@ -1,7 +1,6 @@
 package scorer_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"os"
@@ -24,7 +23,7 @@ import (
 func TestReadOnlyRetainsOneGenerationAcrossDirectoryAndEventReads(t *testing.T) {
 	pool := testdb.New(t)
 	worker := testdb.Worker(t, pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	if _, err := pool.Exec(ctx, `INSERT INTO accounts(github_id,login,type) VALUES(100,'acme','Organization');
 		INSERT INTO installations(github_id,account_id,repository_selection) VALUES(10,100,'all');
 		INSERT INTO repositories(github_id,installation_id,owner_id,name,full_name,private,fork,archived,synced_at) VALUES(101,10,100,'api','acme/api',false,false,false,now());
@@ -110,7 +109,7 @@ func TestReadOnlyRetainsOneGenerationAcrossDirectoryAndEventReads(t *testing.T) 
 func TestReadOnlyRejectsMissingUserAndNonworkerLogins(t *testing.T) {
 	owner := testdb.New(t)
 	api := testdb.API(t, owner)
-	ctx := context.Background()
+	ctx := t.Context()
 	called := false
 	fn := func(pgx.Tx) error {
 		called = true
@@ -132,7 +131,7 @@ func TestReadOnlyRejectsMissingUserAndNonworkerLogins(t *testing.T) {
 func TestPreparedInputSurvivesTransactionAndRetainsItsGeneration(t *testing.T) {
 	owner := testdb.New(t)
 	worker := testdb.Worker(t, owner)
-	ctx := context.Background()
+	ctx := t.Context()
 	if _, err := owner.Exec(ctx, `INSERT INTO accounts(github_id,login,type) VALUES(100,'acme','Organization');
 		INSERT INTO installations(github_id,account_id,repository_selection) VALUES(10,100,'all');
 		INSERT INTO repositories(github_id,installation_id,owner_id,name,full_name,private,fork,archived,synced_at) VALUES(101,10,100,'api','acme/api',false,false,false,now());

@@ -30,7 +30,7 @@ import (
 func eventCount(t *testing.T, pool *pgxpool.Pool) int {
 	t.Helper()
 	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM contribution_events WHERE installation_id = $1`, instID).Scan(&n); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM contribution_events WHERE installation_id = $1`, instID).Scan(&n); err != nil {
 		t.Fatal(err)
 	}
 	return n
@@ -53,7 +53,7 @@ func assertTransientIngestionFailure(t *testing.T, pool *pgxpool.Pool, err error
 
 func scoringState(t *testing.T, pool *pgxpool.Pool) scores.ScoringState {
 	t.Helper()
-	ctx := context.Background()
+	ctx := t.Context()
 	var state scores.ScoringState
 	err := store.WithWorker(ctx, testdb.Worker(t, pool), instID, func(tx pgx.Tx) error {
 		var err error
@@ -126,7 +126,7 @@ func TestIngestionSkipsGoneRepositoriesAndPublishesCompletedCheckpoints(t *testi
 	f := &fakeGitHub{contributions: true}
 	pool, gh := setup(t, f)
 	worker := testdb.Worker(t, pool)
-	ctx := context.Background()
+	ctx := t.Context()
 	seedStale(t, pool)
 	if err := work(t, &sync.Worker{Pool: worker, GitHub: gh, Now: time.Now, Revocations: webhooks.NewSystem(testdb.System(t, pool))}); err != nil {
 		t.Fatal(err)

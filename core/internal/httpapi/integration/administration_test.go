@@ -1,7 +1,6 @@
 package integration_test
 
 import (
-	"context"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -132,7 +131,7 @@ func TestAdministrationOperationRequestsAreStrictAndIdempotent(t *testing.T) {
 	const path = "/v2/organizations/acme/administration/operations"
 	const key = "6f9619ff-8b86-d011-b42d-00c04fc964ff"
 	body := []byte(`{"kind":"organization_role","mode":"execute","role":"admin","targets":[{"kind":"login","login":"@Octo-Cat"},{"kind":"login","login":" octo-cat"},{"kind":"login","login":"hubot"}]}`)
-	ctx := context.Background()
+	ctx := t.Context()
 	count := func(sql string) int {
 		t.Helper()
 		var n int
@@ -353,7 +352,7 @@ func TestAdministrationReceiptsShowInterruptedJobs(t *testing.T) {
 
 	// Reads derive the view. They never change stored state.
 	var stored int
-	if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FROM administration_operations WHERE status IN ('queued', 'running')`).Scan(&stored); err != nil || stored != 3 {
+	if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FROM administration_operations WHERE status IN ('queued', 'running')`).Scan(&stored); err != nil || stored != 3 {
 		t.Fatalf("stored active operations = %d (%v), want 3", stored, err)
 	}
 }
@@ -411,7 +410,7 @@ func TestAdministrationDirectoriesArePagedAndScoped(t *testing.T) {
 		Data []map[string]any `json:"data"`
 		Page pageInfo         `json:"page"`
 	}
-	if _, err := h.pool.Exec(context.Background(), `
+	if _, err := h.pool.Exec(t.Context(), `
 		INSERT INTO organization_members (installation_id, github_user_id, login, role)
 		VALUES (10, 101, 'member1', 'admin'), (10, 102, 'member2', 'admin'),
 		       (10, 103, 'member3', 'admin'), (10, 104, 'ordinary-member', 'member');
@@ -514,7 +513,7 @@ func TestAdministrationSubmissionAuditIsAtomicAndNotDuplicated(t *testing.T) {
 	}
 	var count int
 	var metadata string
-	if err := h.pool.QueryRow(context.Background(), `SELECT count(*), min(metadata::text) FROM audit_events WHERE action = 'organization.administration_requested' AND actor_user_id = $1 AND target = $2`, h.userID(1), "administration_operation:"+op.ID).Scan(&count, &metadata); err != nil {
+	if err := h.pool.QueryRow(t.Context(), `SELECT count(*), min(metadata::text) FROM audit_events WHERE action = 'organization.administration_requested' AND actor_user_id = $1 AND target = $2`, h.userID(1), "administration_operation:"+op.ID).Scan(&count, &metadata); err != nil {
 		t.Fatal(err)
 	}
 	if count != 1 || strings.Contains(metadata, "token") || strings.Contains(metadata, "octo") {
@@ -527,7 +526,7 @@ func TestAdministrationSubmissionAuditIsAtomicAndNotDuplicated(t *testing.T) {
 		t.Fatalf("audit failure = %d %s", rec.Code, rec.Body)
 	}
 	for _, table := range []string{"administration_operations", "river_job"} {
-		if err := h.pool.QueryRow(context.Background(), "SELECT count(*) FROM "+table).Scan(&count); err != nil || count != 1 {
+		if err := h.pool.QueryRow(t.Context(), "SELECT count(*) FROM "+table).Scan(&count); err != nil || count != 1 {
 			t.Fatalf("%s after rollback = %d (%v)", table, count, err)
 		}
 	}
@@ -711,7 +710,7 @@ func TestAdministrationSubmitCapsOutstandingOperationsPerTenant(t *testing.T) {
 		t.Fatalf("other tenant at cap = %d %s", rec.Code, rec.Body)
 	}
 	var jobs int
-	if err := h.pool.QueryRow(context.Background(), `SELECT count(*) FROM river_job WHERE kind = 'administer_organization'`).Scan(&jobs); err != nil || jobs != 4 {
+	if err := h.pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job WHERE kind = 'administer_organization'`).Scan(&jobs); err != nil || jobs != 4 {
 		t.Fatalf("jobs = %d (%v), want 4", jobs, err)
 	}
 }

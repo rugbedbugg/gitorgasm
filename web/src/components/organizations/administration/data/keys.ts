@@ -10,5 +10,5 @@ export const auditKeys = createQueryKeys('administration-audit');
 
 // The id alone could collide across organizations, so the detail key carries both.
 export function operationDetailKey(login: string, id: string) {
-  return [...operationKeys.details(), login, id] as const;
+  return operationKeys.detail(login, id);
 }

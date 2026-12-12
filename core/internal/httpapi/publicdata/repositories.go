@@ -16,11 +16,12 @@ import (
 
 // Repositories lists the public repositories of an organization.
 func (h *Handler) Repositories(w http.ResponseWriter, r *http.Request) {
-	sub, ok := h.resolve(w, r)
+	// Bad queries are rejected before resolve, so they use no database connection.
+	q, ok := readRepositoryQuery(w, r)
 	if !ok {
 		return
 	}
-	q, ok := readRepositoryQuery(w, r)
+	sub, ok := h.resolve(w, r)
 	if !ok {
 		return
 	}

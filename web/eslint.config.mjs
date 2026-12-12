@@ -34,6 +34,34 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Type-aware, so a switch over a union fails lint when a new member has no case.
+  {
+    files: ['src/**/*.ts', 'src/**/*.tsx'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true, requireDefaultForNonUnion: false },
+      ],
+    },
+  },
+  // App code reads validated values from src/env.ts and build-time flags from constants/env.ts.
+  {
+    files: ['src/**/*.ts', 'src/**/*.tsx'],
+    ignores: ['src/env.ts', 'src/constants/env.ts', 'src/**/__tests__/**', 'src/test/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'process',
+          property: 'env',
+          message: 'Import from @/env or @/constants instead.',
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

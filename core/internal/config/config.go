@@ -97,7 +97,7 @@ func Load(mode Mode) (*Config, error) {
 		errs = append(errs, err)
 	}
 
-	gh, ghErrs := loadGitHub(get)
+	gh, ghErrs := loadGitHub(get, c.Env == "production")
 	errs = append(errs, ghErrs...)
 	c.GitHub = gh
 	return c, errors.Join(errs...)

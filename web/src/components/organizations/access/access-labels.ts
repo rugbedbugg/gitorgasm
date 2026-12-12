@@ -1,3 +1,5 @@
+import { humanizeKey } from '@/utils/text';
+
 import type { Requirement } from './types';
 
 export const FEATURE_LABELS: Record<Requirement['feature'], string> = {
@@ -25,8 +27,7 @@ export const EVENT_LABELS: Record<string, string> = {
 };
 
 export function permissionLabel(key: string): string {
-  const words = key.replaceAll('_', ' ');
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return humanizeKey(key);
 }
 
 export function isEventRequirement(requirement: Requirement): boolean {

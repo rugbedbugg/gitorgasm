@@ -2,7 +2,6 @@ package rotationstore
 
 import (
 	"bytes"
-	"context"
 	"strconv"
 	"testing"
 	"time"
@@ -32,7 +31,7 @@ func newRotationFixture(t *testing.T) rotationFixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	id, err := identity.UpsertUser(context.Background(), pool, &models.User{ID: 123, Login: "actor"})
+	id, err := identity.UpsertUser(t.Context(), pool, &models.User{ID: 123, Login: "actor"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +46,7 @@ func (f rotationFixture) seed(t *testing.T, hashByte byte, refresh bool) []byte 
 	if refresh {
 		refreshSealed = f.old.Seal([]byte("refresh-secret"), aad)
 	}
-	if err := identity.CreateSession(context.Background(), f.pool, identity.NewSession{
+	if err := identity.CreateSession(t.Context(), f.pool, identity.NewSession{
 		IDHash: hash, UserID: f.userID, KeyVersion: f.old.Version(),
 		TokenSealed: f.old.Seal([]byte("access-secret"), aad), RefreshSealed: refreshSealed,
 		ExpiresAt: time.Now().Add(time.Hour),
@@ -59,7 +58,7 @@ func (f rotationFixture) seed(t *testing.T, hashByte byte, refresh bool) []byte 
 
 func TestRotateBatchUsesHashOrderAndResealsBothCredentials(t *testing.T) {
 	f := newRotationFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	second := f.seed(t, 2, false)
 	first := f.seed(t, 1, true)
 	for _, hash := range [][]byte{first, second} {
@@ -102,7 +101,7 @@ func TestRotateBatchRollsBackUnknownKeyAndBadRefresh(t *testing.T) {
 	for _, name := range []string{"unknown key", "invalid refresh"} {
 		t.Run(name, func(t *testing.T) {
 			f := newRotationFixture(t)
-			ctx := context.Background()
+			ctx := t.Context()
 			first := f.seed(t, 1, true)
 			second := f.seed(t, 2, true)
 			if name == "unknown key" {
@@ -138,7 +137,7 @@ func TestRotateBatchRollsBackUnknownKeyAndBadRefresh(t *testing.T) {
 
 func TestLockedSessionsRemainPendingUntilAvailable(t *testing.T) {
 	f := newRotationFixture(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	first := f.seed(t, 1, true)
 	f.seed(t, 2, true)
 	tx, err := f.pool.Begin(ctx)

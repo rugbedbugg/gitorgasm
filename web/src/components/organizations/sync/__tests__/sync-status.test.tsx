@@ -13,6 +13,7 @@ const complete: SyncStatus = {
   started_at: '2026-12-01T00:00:01Z',
   finished_at: '2026-12-01T00:00:02Z',
   succeeded_at: '2026-12-01T00:00:02Z',
+  next_sync_at: null,
   repositories_seen: 2,
   error: null,
   people: {

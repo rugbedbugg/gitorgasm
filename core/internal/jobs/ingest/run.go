@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -62,8 +63,11 @@ func (w *Worker) ingest(ctx context.Context, conn *pgxpool.Conn, id, coordinator
 	if errors.Is(err, store.ErrNotFound) {
 		return nil
 	}
-	if err != nil || run == nil {
-		return err
+	if err != nil {
+		return fmt.Errorf("ingest: open run: %w", err)
+	}
+	if run == nil {
+		return nil
 	}
 
 	client, err := execution.InsertClient(ctx, w.Pool)
@@ -86,7 +90,7 @@ func (w *Worker) ingest(ctx context.Context, conn *pgxpool.Conn, id, coordinator
 		}
 		n, err := publish()
 		if err != nil {
-			return err
+			return fmt.Errorf("ingest: publish checkpoints: %w", err)
 		}
 		if n < publicationBatchSize {
 			break
@@ -108,8 +112,11 @@ func (w *Worker) ingest(ctx context.Context, conn *pgxpool.Conn, id, coordinator
 		_, err = client.InsertTx(ctx, tx, queue.ScoreOrganization{InstallationID: id, Generation: generation}, nil)
 		return err
 	})
-	if err == nil && wait > 0 {
+	if err != nil {
+		return fmt.Errorf("ingest: dispatch repositories: %w", err)
+	}
+	if wait > 0 {
 		return river.JobSnooze(wait)
 	}
-	return err
+	return nil
 }

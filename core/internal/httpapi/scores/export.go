@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
+
+	urlquery "github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/query"
 
 	"github.com/jackc/pgx/v5"
 
@@ -47,18 +49,18 @@ func (s *Handler) Export(w http.ResponseWriter, r *http.Request, u *identity.Ses
 	if !ok {
 		return
 	}
-	params, err := url.ParseQuery(r.URL.RawQuery)
-	view := "contributors"
-	if err != nil || len(r.URL.RawQuery) > 4096 {
+	params, err := urlquery.Allowed(r.URL.RawQuery, "view")
+	if errors.Is(err, urlquery.ErrMalformed) {
 		response.Error(w, r, http.StatusBadRequest, "invalid_query", "invalid export parameters")
 		return
 	}
-	for key, values := range params {
-		if key != "view" || len(values) != 1 {
-			response.Error(w, r, http.StatusBadRequest, "invalid_query", "only one view parameter is accepted")
-			return
-		}
-		view = values[0]
+	if err != nil {
+		response.Error(w, r, http.StatusBadRequest, "invalid_query", "only one view parameter is accepted")
+		return
+	}
+	view := "contributors"
+	if params.Has("view") {
+		view = params.Get("view")
 	}
 	if view != "contributors" && view != "repositories" && view != "teams" {
 		response.Error(w, r, http.StatusBadRequest, "invalid_query", "view must be contributors, repositories or teams")

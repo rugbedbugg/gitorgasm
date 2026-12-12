@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import type { components } from '@/api/generated/schema';
+
 export const installationAccessSchema = z.object({
   installation_id: z.number().int().positive(),
   repository_selection: z.enum(['all', 'selected']),
@@ -29,4 +31,4 @@ export const installationAccessSchema = z.object({
     people: z.boolean(),
   }),
   checked_at: z.iso.datetime({ offset: true }),
-});
+}) satisfies z.ZodType<components['schemas']['InstallationAccess']>;

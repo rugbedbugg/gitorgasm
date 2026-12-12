@@ -1,26 +1,20 @@
 'use client';
 
-import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { parseAsInteger, useQueryStates } from 'nuqs';
 
 import { usePageParams, useSortParam } from '@/components/common';
 
-import { SCORE_SORTS } from '../../scores/state/use-score-params';
+import { SCORE_SORT_DEFAULT, SCORE_SORTS } from '../../scores/state/score-url';
+import { publicScoreUrlParsers } from './public-score-url';
 import type { PublicScoreView } from './types';
 
-export const PUBLIC_VIEWS = ['contributors', 'repositories'] as const;
-
-// Public boards have no team view, so the URL accepts only the two the API serves.
 export function usePublicScoreParams() {
   const [{ view, q }, setParams] = useQueryStates(
-    {
-      view: parseAsStringLiteral(PUBLIC_VIEWS).withDefault('contributors'),
-      q: parseAsString.withDefault(''),
-      page: parseAsInteger,
-    },
+    { view: publicScoreUrlParsers.view, q: publicScoreUrlParsers.q, page: parseAsInteger },
     { history: 'replace' }
   );
   const pages = usePageParams();
-  const { sort, order, setSort } = useSortParam(SCORE_SORTS, { key: 'rank', order: 'asc' });
+  const { sort, order, setSort } = useSortParam(SCORE_SORTS, SCORE_SORT_DEFAULT);
   return {
     view,
     q,

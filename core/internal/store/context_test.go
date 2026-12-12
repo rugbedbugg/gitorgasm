@@ -1,7 +1,6 @@
 package store_test
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,7 +21,7 @@ func TestTenantPoliciesAcrossRuntimeTables(t *testing.T) {
 	owner := testdb.New(t)
 	seedIsolation(t, owner)
 	worker := testdb.Worker(t, owner)
-	ctx := context.Background()
+	ctx := t.Context()
 	cases := []struct {
 		table, own, foreign string
 		patch               map[string]any
@@ -96,7 +95,7 @@ func TestAPIIdentityActorAndTenantBoundaries(t *testing.T) {
 	owner := testdb.New(t)
 	seedIsolation(t, owner)
 	api := testdb.API(t, owner)
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := store.WithUser(ctx, api, 1, func(tx pgx.Tx) error {
 		for _, table := range []string{"users", "sessions", "user_installations", "installations", "accounts"} {
 			assertCount(t, tx, "SELECT count(*) FROM public."+table, 1)
@@ -165,7 +164,7 @@ func TestAPIIdentityActorAndTenantBoundaries(t *testing.T) {
 func TestContextPoolReuseAndRoleEscalation(t *testing.T) {
 	owner := testdb.New(t)
 	seedIsolation(t, owner)
-	ctx := context.Background()
+	ctx := t.Context()
 	cfg := testdb.API(t, owner).Config()
 	cfg.MaxConns = 1
 	api, err := pgxpool.NewWithConfig(ctx, cfg)
@@ -216,7 +215,7 @@ var errPublicRolledBack = errors.New("public transaction rolled back")
 func TestPublicBindExposesOnlyPublicRepositoryData(t *testing.T) {
 	owner := testdb.New(t)
 	seedIsolation(t, owner)
-	if _, err := owner.Exec(context.Background(), `
+	if _, err := owner.Exec(t.Context(), `
 INSERT INTO repositories(github_id,installation_id,owner_id,name,full_name,private,fork,archived,synced_at)
 VALUES(102,10,100,'secret','alpha/secret',true,false,false,now());
 INSERT INTO contribution_events(installation_id,repository_id,event_id,user_id,user_login,kind,occurred_at,is_bot)
@@ -225,7 +224,7 @@ INSERT INTO score_snapshots(installation_id,generation,query_key,result) VALUES(
 		t.Fatal(err)
 	}
 	api := testdb.API(t, owner)
-	ctx := context.Background()
+	ctx := t.Context()
 	if err := store.WithPublic(ctx, api, 0, time.Second, func(pgx.Tx) error { return nil }); err == nil {
 		t.Fatal("expected rejection of a non-positive installation")
 	}
@@ -257,7 +256,7 @@ INSERT INTO score_snapshots(installation_id,generation,query_key,result) VALUES(
 func assertCount(t *testing.T, q store.DBTX, query string, want int) {
 	t.Helper()
 	var got int
-	if err := q.QueryRow(context.Background(), query).Scan(&got); err != nil || got != want {
+	if err := q.QueryRow(t.Context(), query).Scan(&got); err != nil || got != want {
 		t.Fatalf("%s: got=%d want=%d err=%v", query, got, want, err)
 	}
 }
@@ -272,7 +271,7 @@ func assertDenied(t *testing.T, err error) {
 
 func seedIsolation(t *testing.T, pool *pgxpool.Pool) {
 	t.Helper()
-	_, err := pool.Exec(context.Background(), `
+	_, err := pool.Exec(t.Context(), `
 INSERT INTO users(id,github_id,login) OVERRIDING SYSTEM VALUE VALUES(1,1,'alice'),(2,2,'bob'),(3,3,'dual');
 INSERT INTO accounts(github_id,login,type) VALUES(100,'alpha','Organization'),(200,'beta','Organization');
 INSERT INTO installations(github_id,account_id,repository_selection) VALUES(10,100,'all'),(20,200,'all');

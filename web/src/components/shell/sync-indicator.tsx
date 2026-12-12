@@ -6,15 +6,9 @@ import { StatusLabel, Timestamp } from '@/components/common';
 import { celebrate } from '@/components/mascot';
 import { SyncPanel, syncStatusPending, useSyncStatus } from '@/components/organizations/sync';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { useBecame, useMounted } from '@/hooks';
+import { useBecame } from '@/hooks';
 
-// The shell renders above the page's data boundary. Reading the query during server rendering would
-// create it empty, and the seeded status below could then never replace it in that pass.
 export function SyncIndicator({ login }: { login: string }) {
-  return useMounted() ? <SyncIndicatorStatus login={login} /> : null;
-}
-
-function SyncIndicatorStatus({ login }: { login: string }) {
   const status = useSyncStatus(login);
   const data = status.data;
   const pending = data ? syncStatusPending(data) : false;
@@ -43,7 +37,7 @@ function SyncIndicatorStatus({ login }: { login: string }) {
           aria-label={`Sync status: ${label}. Show details`}
           className="cursor-pointer rounded-md"
         >
-          <StatusLabel tone={tone} focusable={false}>
+          <StatusLabel tone={tone} compact>
             {label}
           </StatusLabel>
         </PopoverTrigger>
@@ -51,6 +45,10 @@ function SyncIndicatorStatus({ login }: { login: string }) {
           <SyncPanel login={login} query={status} size="compact" />
         </PopoverContent>
       </Popover>
+      {/* A changed aria-label is not announced, so a run that fails while the page is open says so here. */}
+      <span role="status" className="sr-only">
+        {failed ? 'Sync failed' : ''}
+      </span>
     </div>
   );
 }

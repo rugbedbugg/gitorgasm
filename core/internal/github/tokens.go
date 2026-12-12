@@ -15,14 +15,26 @@ type installationToken struct {
 }
 
 // appJWT backdates iat by 60 seconds for clock drift and keeps exp within GitHub's ten-minute limit.
+// A signed JWT is reused until a minute before it expires, so callers do not sign one per request.
 func (c *Client) appJWT() (string, error) {
 	now := c.now()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.jwt.value != "" && now.Before(c.jwt.expiresAt.Add(-time.Minute)) {
+		return c.jwt.value, nil
+	}
+	expires := now.Add(9 * time.Minute)
 	claims := jwt.RegisteredClaims{
 		Issuer:    strconv.FormatInt(c.cfg.AppID, 10),
 		IssuedAt:  jwt.NewNumericDate(now.Add(-60 * time.Second)),
-		ExpiresAt: jwt.NewNumericDate(now.Add(9 * time.Minute)),
+		ExpiresAt: jwt.NewNumericDate(expires),
 	}
-	return jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(c.cfg.PrivateKey)
+	signed, err := jwt.NewWithClaims(jwt.SigningMethodRS256, claims).SignedString(c.cfg.PrivateKey)
+	if err != nil {
+		return "", err
+	}
+	c.jwt = installationToken{value: signed, expiresAt: expires}
+	return signed, nil
 }
 
 // installationToken caches POST /app/installations/{installation_id}/access_tokens (apps/create-installation-access-token),

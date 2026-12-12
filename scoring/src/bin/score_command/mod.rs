@@ -1,7 +1,7 @@
 use std::io::{self, BufReader, Read, Write};
 use std::process::ExitCode;
 
-use gitorgasm_scoring::{ScoreQuery, ScoringCatalog};
+use gitorgasm_scoring::{ScoreQuery, score};
 use serde::de::DeserializeOwned;
 
 mod protocol;
@@ -12,7 +12,11 @@ use protocol::{Capped, Failure, Request};
 const MAX_INPUT_BYTES: u64 = 512 << 20;
 
 fn read_json<T: DeserializeOwned>(input: impl Read) -> Result<T, Failure> {
-    let mut de = serde_json::Deserializer::from_reader(BufReader::new(Capped::new(input, MAX_INPUT_BYTES)));
+    read_json_capped(input, MAX_INPUT_BYTES)
+}
+
+fn read_json_capped<T: DeserializeOwned>(input: impl Read, cap: u64) -> Result<T, Failure> {
+    let mut de = serde_json::Deserializer::from_reader(BufReader::new(Capped::new(input, cap)));
     let value = serde_path_to_error::deserialize(&mut de)?;
     de.end()?;
     Ok(value)
@@ -37,15 +41,11 @@ fn execute() -> Result<(), Failure> {
         _ => return Err(Failure::Usage),
     }
     let request: Request = read_json(io::stdin().lock())?;
-    let mut catalog = ScoringCatalog::default();
-    catalog.replace_organization(
-        &request.organization,
-        request.signals,
-        request.teams,
-        request.memberships,
-    )?;
-    let scores = catalog.query(&request.organization, &request.query)?;
-    match write(scores) {
+    if request.organization.trim().is_empty() {
+        return Err(Failure::Input("organization name must not be empty".into()));
+    }
+    let scores = score(&request.signals, &request.teams, &request.memberships, &request.query)?;
+    match write(&scores) {
         Err(error) if error.kind() != io::ErrorKind::BrokenPipe => Err(error.into()),
         _ => Ok(()),
     }

@@ -3,19 +3,19 @@ package analytics
 import (
 	"net/http"
 	"net/url"
-	"slices"
 	"strconv"
 	"time"
+
+	urlquery "github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/query"
 )
 
 func queryValues(r *http.Request, allowed ...string) (url.Values, error) {
-	values, err := url.ParseQuery(r.URL.RawQuery)
+	values, err := urlquery.Allowed(r.URL.RawQuery, allowed...)
 	if err != nil {
 		return nil, errInvalidQuery
 	}
-	for key, entries := range values {
-		known := slices.Contains(allowed, key)
-		if !known || len(entries) != 1 || entries[0] == "" {
+	for _, entries := range values {
+		if entries[0] == "" {
 			return nil, errInvalidQuery
 		}
 	}

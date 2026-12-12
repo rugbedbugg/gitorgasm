@@ -98,12 +98,20 @@ func WithPublic(ctx context.Context, pool *pgxpool.Pool, installationID int64, s
 	})
 }
 
+// rollbackTimeout matches the lock cleanup budget in jobs/internal/execution.
+const rollbackTimeout = 5 * time.Second
+
 func withContext(ctx context.Context, pool *pgxpool.Pool, bindTx func(pgx.Tx) error, fn func(pgx.Tx) error) error {
 	tx, err := pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+	defer func() {
+		// Roll back even after ctx ends, but never wait on a stuck connection for long.
+		rollback, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
+		defer cancel()
+		_ = tx.Rollback(rollback)
+	}()
 	if err := bindTx(tx); err != nil {
 		return err
 	}

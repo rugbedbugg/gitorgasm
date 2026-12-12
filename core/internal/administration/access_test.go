@@ -1,7 +1,6 @@
 package administration
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -25,7 +24,7 @@ import (
 
 func TestAuthorizerBindsTenantExactSessionAndLiveOrganization(t *testing.T) {
 	pool := testdb.New(t)
-	ctx := context.Background()
+	ctx := t.Context()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
 		t.Fatal(err)

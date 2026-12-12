@@ -1,12 +1,15 @@
 //! Checks scoring rules, shared totals, and error contracts.
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test helpers fail by panicking"
+)]
 
-use gitorgasm_scoring::{
-    Ruleset, ScoreQuery, ScoringCatalog, ScoringError, SignalType, TeamDefinition, TeamMembership,
-};
+use gitorgasm_scoring::{Ruleset, ScoreQuery, ScoringError, SignalType, TeamDefinition, TeamMembership, score};
 
 mod common;
-use crate::common::user_signal as signal;
+use crate::common::{assert_score, user_signal as signal};
 
 #[test]
 fn balanced_defaults_reward_review_and_pr_without_double_scoring_across_views() {
@@ -54,19 +57,16 @@ fn balanced_defaults_reward_review_and_pr_without_double_scoring_across_views() 
             team_name: "Membership name must not replace definition".into(),
             repository_names: None,
         });
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization("org", signals, teams, memberships.into())
-        .unwrap();
-    let scored = catalog.query("org", &ScoreQuery::default()).unwrap();
+
+    let scored = score(&signals, &teams, &memberships, &ScoreQuery::default()).unwrap();
     assert_eq!(scored.contributors.len(), 2);
     assert_eq!(scored.contributors[0].user_id, 1);
-    assert_eq!(scored.contributors[0].totals.score, 9.0);
+    assert_score(scored.contributors[0].totals.score, 9.0);
     assert_eq!(scored.contributors[1].user_id, 2);
-    assert_eq!(scored.contributors[1].totals.score, 6.0);
+    assert_score(scored.contributors[1].totals.score, 6.0);
     assert_eq!(scored.repositories.len(), 1);
     assert_eq!(scored.repositories[0].repo_name, "org/api");
-    assert_eq!(scored.repositories[0].totals.score, 15.0);
+    assert_score(scored.repositories[0].totals.score, 15.0);
     assert_eq!(scored.teams.len(), 4);
     assert_eq!(scored.teams[0].team_slug, "dev");
     assert_eq!(scored.teams[0].team_name, "Developers");
@@ -78,7 +78,7 @@ fn balanced_defaults_reward_review_and_pr_without_double_scoring_across_views() 
     {
         assert_eq!(row.team_slug, slug);
         assert_eq!(row.member_count, members);
-        assert_eq!(row.totals.score, 0.0);
+        assert_score(row.totals.score, 0.0);
         assert_eq!(row.totals.counts.commits, 0);
         assert_eq!(row.totals.counts.pull_requests, 0);
         assert_eq!(row.totals.counts.reviews, 0);
@@ -95,12 +95,9 @@ fn bots_and_self_reviews_count_but_do_not_score() {
     bot.metadata.is_bot = Some(true);
     let mut review = signal(1, SignalType::Review, "api", at);
     review.metadata.is_self_review = Some(true);
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization("org", vec![bot, review], vec![], vec![])
-        .unwrap();
-    let totals = &catalog.query("org", &ScoreQuery::default()).unwrap().contributors[0].totals;
-    assert_eq!(totals.score, 0.0);
+    let signals = vec![bot, review];
+    let totals = &score(&signals, &[], &[], &ScoreQuery::default()).unwrap().contributors[0].totals;
+    assert_score(totals.score, 0.0);
     assert_eq!(totals.counts.pull_requests, 1);
     assert_eq!(totals.counts.reviews, 1);
 }
@@ -121,9 +118,8 @@ fn daily_quota_and_weekly_decay_follow_utc_calendar() {
     signals.push(signal(1, SignalType::Commit, "api", "2026-01-07T11:00:00Z"));
     // Sunday offset is Monday UTC; it falls into the following UTC day/week.
     signals.push(signal(1, SignalType::Commit, "api", "2026-01-11T23:30:00-02:00"));
-    let mut catalog = ScoringCatalog::default();
-    catalog.replace_organization("org", signals, vec![], vec![]).unwrap();
-    let row = &catalog.query("org", &ScoreQuery::default()).unwrap().contributors[0];
+
+    let row = &score(&signals, &[], &[], &ScoreQuery::default()).unwrap().contributors[0];
     // 20 full points, 10 decayed (0.95 down to 0.5), one new-week point.
     assert!((row.totals.score - 28.25).abs() < 1e-9);
     assert_eq!(row.totals.counts.commits, 32);
@@ -131,22 +127,20 @@ fn daily_quota_and_weekly_decay_follow_utc_calendar() {
 
 #[test]
 fn rules_reject_non_finite_or_negative_inputs_and_scores_count_all_events() {
-    let mut catalog = ScoringCatalog::default();
     let signals = vec![signal(1, SignalType::Commit, "api", "2026-01-05T10:00:00Z")];
-    catalog.replace_organization("org", signals, vec![], vec![]).unwrap();
+
     let mut query = ScoreQuery::default();
     query.rules.base_points[0].points = -1.0;
     assert_eq!(
-        catalog.query("org", &query),
+        score(&signals, &[], &[], &query),
         Err(ScoringError::InvalidRule("basePoints.points"))
     );
     query.rules.base_points[0].points = f64::INFINITY;
     assert_eq!(
-        catalog.query("org", &query),
+        score(&signals, &[], &[], &query),
         Err(ScoringError::NonFiniteRule("basePoints.points"))
     );
-    assert_eq!(catalog.cache_stats("org").unwrap().entries, 0);
-    assert_eq!(Ruleset::balanced_default().base_points[0].points, 1.0);
+    assert_score(Ruleset::balanced_default().base_points[0].points, 1.0);
 }
 
 #[test]
@@ -165,10 +159,7 @@ fn utc_day_month_rollovers_reset_quotas_and_first_activity_multipliers() {
         team_name: "Development".into(),
         repository_names: None,
     };
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization("org", signals, vec![], vec![membership])
-        .unwrap();
+    let memberships = vec![membership];
     let mut query = ScoreQuery::default();
     query.rules.daily_quotas = vec![DailyQuota {
         kind: SignalType::Commit,
@@ -179,13 +170,13 @@ fn utc_day_month_rollovers_reset_quotas_and_first_activity_multipliers() {
         factor: 3.0,
         applies_to: vec![SignalType::Commit],
     }];
-    let boards = catalog.query("org", &query).unwrap();
+    let boards = score(&signals, &[], &memberships, &query).unwrap();
     for totals in [
         &boards.contributors[0].totals,
         &boards.repositories[0].totals,
         &boards.teams[0].totals,
     ] {
-        assert_eq!(totals.score, 6.0);
+        assert_score(totals.score, 6.0);
         assert_eq!(totals.counts.commits, 4);
     }
 }
@@ -197,13 +188,12 @@ fn iso_week_counts_continue_across_calendar_year_then_reset_on_monday() {
         signal(1, SignalType::Commit, "api", "2021-01-01T00:00:00Z"),
         signal(1, SignalType::Commit, "api", "2021-01-03T23:00:00-01:00"),
     ];
-    let mut catalog = ScoringCatalog::default();
-    catalog.replace_organization("org", signals, vec![], vec![]).unwrap();
+
     let mut query = ScoreQuery::default();
     query.rules.diminishing_returns.weekly_threshold = 1;
     query.rules.diminishing_returns.decay_factor = 0.5;
-    let boards = catalog.query("org", &query).unwrap();
-    assert_eq!(boards.contributors[0].totals.score, 2.5);
+    let boards = score(&signals, &[], &[], &query).unwrap();
+    assert_score(boards.contributors[0].totals.score, 2.5);
     assert_eq!(boards.contributors[0].totals.counts.commits, 3);
 }
 

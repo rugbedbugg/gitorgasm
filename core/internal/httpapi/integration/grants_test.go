@@ -266,7 +266,7 @@ func TestInstallationWebhookRefreshesGrants(t *testing.T) {
 		gh.installs = "[" + orgInstallation(10, "acme", 100) + "," + orgInstallation(20, "globex", 200) + "]"
 	})
 
-	ctx := context.Background()
+	ctx := t.Context()
 	payload := `{"action":"created","sender":{"id":1},"installation":{"id":20,"repository_selection":"all",` +
 		`"account":{"id":200,"login":"globex","type":"Organization"}}}`
 	if _, err := webhooks.InsertWebhookDelivery(ctx, h.pool, webhooks.WebhookDelivery{DeliveryID: "install-globex", Event: "installation", Payload: []byte(payload)}); err != nil {

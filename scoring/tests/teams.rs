@@ -1,12 +1,15 @@
 //! Checks team definitions, membership precedence, and repository scope.
-#![allow(clippy::float_cmp)]
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::panic,
+    reason = "test helpers fail by panicking"
+)]
 
-use gitorgasm_scoring::{
-    Ruleset, ScoreQuery, ScoringCatalog, SignalType, TeamDefinition, TeamMembership, team_leaderboard,
-};
+use gitorgasm_scoring::{ScoreQuery, SignalType, TeamDefinition, TeamMembership, score};
 
 mod common;
-use crate::common::user_signal as signal;
+use crate::common::{assert_score, user_signal as signal};
 
 #[test]
 fn membership_only_teams_distinguish_unrestricted_empty_and_qualified_repositories() {
@@ -23,7 +26,9 @@ fn membership_only_teams_distinguish_unrestricted_empty_and_qualified_repositori
         membership("no-repositories", Some(vec![])),
         membership("other-owner", Some(vec!["other/api".into()])),
     ];
-    let rows = team_leaderboard(&signals, &Ruleset::balanced_default(), &[], &memberships).unwrap();
+    let rows = score(&signals, &[], &memberships, &ScoreQuery::default())
+        .unwrap()
+        .teams;
     assert_eq!(
         rows.iter()
             .map(|row| (row.team_slug.as_str(), row.totals.score, row.member_count))
@@ -38,7 +43,7 @@ fn membership_only_teams_distinguish_unrestricted_empty_and_qualified_repositori
 }
 
 #[test]
-fn definitions_override_membership_restrictions_and_change_cached_team_results() {
+fn definitions_override_membership_restrictions() {
     let signals = vec![signal(1, SignalType::Commit, "org/api", "2026-01-05T10:00:00Z")];
     let membership = TeamMembership {
         user_id: 1,
@@ -51,26 +56,14 @@ fn definitions_override_membership_restrictions_and_change_cached_team_results()
         team_name: "Developers".into(),
         repository_names,
     };
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization(
-            "org",
-            signals.clone(),
-            vec![definition(Some(vec![]))],
-            vec![membership.clone()],
-        )
-        .unwrap();
+    let memberships = [membership];
     let query = ScoreQuery::default();
-    let first = catalog.query("org", &query).unwrap().clone();
+    let first = score(&signals, &[definition(Some(vec![]))], &memberships, &query).unwrap();
     assert_eq!(first.teams[0].team_name, "Developers");
-    assert_eq!(first.teams[0].totals.score, 0.0);
+    assert_score(first.teams[0].totals.score, 0.0);
     assert_eq!(first.teams[0].member_count, 1);
-    assert_eq!(catalog.query("org", &query).unwrap(), &first);
-    catalog
-        .replace_organization("org", signals, vec![definition(None)], vec![membership])
-        .unwrap();
-    let second = catalog.query("org", &query).unwrap();
-    assert_eq!(second.teams[0].totals.score, 1.0);
+    let second = score(&signals, &[definition(None)], &memberships, &query).unwrap();
+    assert_score(second.teams[0].totals.score, 1.0);
     assert_eq!(second.contributors, first.contributors);
     assert_eq!(second.repositories, first.repositories);
 }
@@ -87,12 +80,8 @@ fn teams_apply_repository_scope_once_per_user() {
         team_name: "One".into(),
         repository_names: Some(vec!["api".into()]),
     };
-    let mut catalog = ScoringCatalog::default();
-    catalog
-        .replace_organization("org", signals, vec![], vec![membership.clone(), membership])
-        .unwrap();
-    let scored = catalog.query("org", &ScoreQuery::default()).unwrap();
-    assert_eq!(scored.contributors[0].totals.score, 8.0);
-    assert_eq!(scored.teams[0].totals.score, 4.0);
+    let scored = score(&signals, &[], &[membership.clone(), membership], &ScoreQuery::default()).unwrap();
+    assert_score(scored.contributors[0].totals.score, 8.0);
+    assert_score(scored.teams[0].totals.score, 4.0);
     assert_eq!(scored.teams[0].member_count, 1);
 }

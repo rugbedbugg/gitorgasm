@@ -44,6 +44,7 @@ func TestKeyringReadsPreviousKeyAndSealsOnlyWithActiveKey(t *testing.T) {
 		{"short ciphertext", 2, []byte{1}, aad},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			if _, err := current.Open(tc.version, tc.value, tc.aad); err == nil {
 				t.Fatal("invalid ciphertext accepted")
 			}
@@ -67,6 +68,7 @@ func TestNewKeyringRejectsInvalidKeysAndVersions(t *testing.T) {
 		{"short previous", 2, make([]byte, 32), map[int16][]byte{1: make([]byte, 31)}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
 			if _, err := NewKeyring(tc.version, tc.key, tc.previous); err == nil {
 				t.Fatal("invalid keyring accepted")
 			}

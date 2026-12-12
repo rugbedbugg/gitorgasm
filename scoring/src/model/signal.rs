@@ -35,13 +35,52 @@ pub enum SignalType {
 }
 
 impl SignalType {
+    /// Every signal type in declaration order, so `ALL[t.index()] == t`.
+    pub(crate) const ALL: [Self; 10] = [
+        Self::Commit,
+        Self::PrOpen,
+        Self::PrMerge,
+        Self::PrCloseNoMerge,
+        Self::IssueOpen,
+        Self::IssueClose,
+        Self::Review,
+        Self::ReviewComment,
+        Self::Comment,
+        Self::Spam,
+    ];
+
     /// Number of signal types. Per-type counters are arrays of this length.
-    pub(crate) const COUNT: usize = 10;
+    pub(crate) const COUNT: usize = Self::ALL.len();
 
     pub(crate) fn index(self) -> usize {
         self as usize
     }
 }
+
+// A variant added without updating ALL fails the build instead of indexing past a counter array.
+const _: () = {
+    let mut i = 0;
+    while i < SignalType::COUNT {
+        assert!(
+            SignalType::ALL[i] as usize == i,
+            "SignalType::ALL is out of declaration order"
+        );
+        i += 1;
+    }
+    // No wildcard: a new variant stops compiling here until it is added to ALL.
+    match SignalType::Commit {
+        SignalType::Commit
+        | SignalType::PrOpen
+        | SignalType::PrMerge
+        | SignalType::PrCloseNoMerge
+        | SignalType::IssueOpen
+        | SignalType::IssueClose
+        | SignalType::Review
+        | SignalType::ReviewComment
+        | SignalType::Comment
+        | SignalType::Spam => {}
+    }
+};
 
 /// Signal metadata that scoring reads. Absent flags count as `false`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -71,7 +110,7 @@ pub struct Metadata {
 
 /// One contribution event attributed to a user.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Signal {
     /// GitHub user id.
     pub user_id: i64,

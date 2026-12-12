@@ -142,7 +142,7 @@ GitHub is the source for mirror tables. Gitorgasm converges on GitHub state thro
 
 1. Login: the callback enqueues `sync_installation` for every installation that GitHub lists for the user.
 2. Webhooks: `installation`, `installation_repositories`, and `repository` events enqueue `sync_installation`. The handler does not trust payload contents for repository data. It re-reads GitHub.
-3. Periodic: `reconcile_installations` runs every `RECONCILE_INTERVAL` (default `6h`, `config.go`) and at worker start (`RunOnStart: true`). It enqueues a sync for every installation that is not deleted and not suspended.
+3. Periodic: `reconcile_installations` runs every `RECONCILE_INTERVAL` (default `6h`, `config.go`) and at worker start (`RunOnStart: true`). It enqueues a refresh sync for every active installation outside its sync gap, and a status-check sync for every installation stored as suspended (one per pass, skipped while a sync is queued or running). Only that live read can clear a stored suspension (ADR 0009).
 
 Sync algorithm (`jobs/sync` `Worker.Work`):
 

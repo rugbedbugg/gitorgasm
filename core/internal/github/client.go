@@ -22,6 +22,7 @@ type Client struct {
 
 	mu     sync.Mutex
 	tokens map[int64]installationToken
+	jwt    installationToken  // App JWT, reused until shortly before it expires
 	mint   singleflight.Group // one token request per installation at a time
 }
 

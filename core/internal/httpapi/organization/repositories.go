@@ -2,10 +2,9 @@ package organization
 
 import (
 	"net/http"
-	"net/url"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	urlquery "github.com/upayanmazumder/gitorgasm/core/internal/httpapi/internal/query"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,23 +20,17 @@ import (
 var repositorySorts = []string{"name", "pushed", "stars"}
 
 func (s *Handler) Repositories(w http.ResponseWriter, r *http.Request, u *identity.SessionUser) {
-	q, err := url.ParseQuery(r.URL.RawQuery)
+	q, err := urlquery.Allowed(r.URL.RawQuery, "q", "page", "per_page", "sort", "order", "visibility", "kind")
 	if err != nil {
-		response.Error(w, r, http.StatusBadRequest, "invalid_query", "query parameters are malformed")
+		response.Error(w, r, http.StatusBadRequest, "invalid_query", err.Error())
 		return
 	}
-	for key, values := range q {
-		if (key != "q" && key != "page" && key != "per_page" && key != "sort" && key != "order" && key != "visibility" && key != "kind") || len(values) != 1 {
-			response.Error(w, r, http.StatusBadRequest, "invalid_query", "query parameters are unknown or repeated")
-			return
-		}
-	}
-	search := q.Get("q")
-	if !utf8.ValidString(search) || strings.ContainsFunc(search, unicode.IsControl) || utf8.RuneCountInString(search) > 100 {
-		response.Error(w, r, http.StatusBadRequest, "invalid_query", "q must be valid UTF-8 of at most 100 characters without control characters")
+	search, err := urlquery.Search(q.Get("q"))
+	if err != nil {
+		response.Error(w, r, http.StatusBadRequest, "invalid_query", err.Error())
 		return
 	}
-	search = strings.ToLower(strings.TrimSpace(search))
+	search = strings.ToLower(search)
 	page, err := paging.Parse(q)
 	if err != nil {
 		paging.WriteError(w, r)

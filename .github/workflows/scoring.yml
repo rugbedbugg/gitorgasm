@@ -45,6 +45,25 @@ jobs:
           workspaces: scoring
       - run: cargo test --locked
 
+  msrv:
+    name: Minimum supported Rust version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          # Keep in step with rust-version in Cargo.toml.
+          toolchain: 1.88
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: scoring
+          key: msrv
+      # The +1.88 override is needed because rust-toolchain.toml pins 1.99.
+      - run: cargo +1.88 check --locked --all-targets
+
   deny:
     name: Advisories and licenses
     runs-on: ubuntu-latest

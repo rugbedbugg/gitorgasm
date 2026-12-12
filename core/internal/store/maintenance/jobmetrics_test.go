@@ -1,7 +1,6 @@
 package maintenance
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -21,7 +20,7 @@ func (privateJob) Kind() string { return "tenant-private-kind" }
 func TestJobMetricsAggregatesAvailableAndActiveSyncs(t *testing.T) {
 	pool := testdb.New(t)
 	system := NewSystem(testdb.System(t, pool))
-	ctx := context.Background()
+	ctx := t.Context()
 	client, err := river.NewClient(riverpgxv5.New(testdb.Worker(t, pool)), &river.Config{})
 	if err != nil {
 		t.Fatal(err)

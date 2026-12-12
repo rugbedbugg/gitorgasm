@@ -5,6 +5,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '@/api';
+import { unhandled } from '@/test/unhandled';
 
 import { RepositoryDirectory } from '../repository-directory';
 
@@ -52,8 +53,9 @@ type Handler = (params: Params, login: string) => unknown | Promise<unknown>;
 
 function mockRepositories(handler: Handler) {
   return vi.spyOn(api, 'request').mockImplementation(async config => {
-    const login = decodeURIComponent(config.url?.split('/')[3] ?? '');
-    return { data: await handler(config.params as Params, login) };
+    const match = config.url?.match(/^\/v1\/organizations\/([^/]+)\/repositories$/);
+    if (!match?.[1]) return unhandled(config);
+    return { data: await handler(config.params as Params, decodeURIComponent(match[1])) };
   });
 }
 
@@ -95,7 +97,7 @@ describe('RepositoryDirectory search', () => {
     await user.type(input, 'abcde');
     expect(input).toHaveValue('abcde');
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('status')).toHaveTextContent('Updating');
+    expect(screen.getByRole('status', { name: 'Search progress' })).toHaveTextContent('Updating');
 
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(spy).toHaveBeenCalledTimes(1);
@@ -108,7 +110,7 @@ describe('RepositoryDirectory search', () => {
     await act(async () => pending.resolve(page(['abcdef'])));
     await screen.findByText('acme/abcdef');
     expect(screen.queryByText('acme/alpha')).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Search progress' })).toBeEmptyDOMElement();
   });
 
   it('resets to page one with the committed search and disables paging while updating', async () => {

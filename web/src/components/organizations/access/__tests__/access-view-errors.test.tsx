@@ -2,11 +2,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { api, ApiError } from '@/api';
+import { api } from '@/api';
+import { failWith } from '@/test/api-response';
 
 import { AccessView } from '../access-view';
 
-afterEach(() => vi.restoreAllMocks());
+let restore = () => {};
+afterEach(() => {
+  restore();
+  vi.restoreAllMocks();
+});
 
 function renderView() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -19,7 +24,7 @@ function renderView() {
 
 describe('AccessView read failures', () => {
   it('offers access recovery on 403', async () => {
-    vi.spyOn(api, 'request').mockRejectedValue(new ApiError({ message: 'raw', status: 403 }));
+    restore = failWith({ status: 403, code: 'github_forbidden' });
     renderView();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Your access to acme changed.');

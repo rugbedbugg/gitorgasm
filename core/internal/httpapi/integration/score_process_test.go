@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,5 +95,43 @@ func TestScoreCalculationsAreRateLimitedPerUser(t *testing.T) {
 	// A cached result is never charged.
 	if rec := post("user0"); rec.Code != http.StatusOK {
 		t.Fatalf("cached query returned %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestScoreRequestWaitsForScorerWithoutHoldingConnection(t *testing.T) {
+	bin := os.Getenv("SCORING_BIN")
+	if bin == "" {
+		t.Fatal("SCORING_BIN required")
+	}
+	runner := scorer.New(bin, 1, 5*time.Second)
+	h, session := newScoreProcessHarness(t, runner)
+	// Another tenant takes the only process slot, so the request has to wait for it.
+	other, err := runner.Reserve(t.Context(), 99, 99)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan *httptest.ResponseRecorder, 1)
+	go func() {
+		req := httptest.NewRequest(http.MethodPost, "/v1/organizations/acme/scores/query", strings.NewReader(`{"filter":{"search":"wait"}}`))
+		req.AddCookie(&http.Cookie{Name: "__Host-gitorgasm_session", Value: session})
+		req.Header.Set("Origin", appOrigin)
+		rec := httptest.NewRecorder()
+		h.srv.ServeHTTP(rec, req)
+		done <- rec
+	}()
+	// The request is waiting once it has finished its first snapshot attempt.
+	time.Sleep(300 * time.Millisecond)
+	select {
+	case rec := <-done:
+		t.Fatalf("request finished while the slot was taken: %d %s", rec.Code, rec.Body)
+	default:
+	}
+	if held := h.api.Stat().AcquiredConns(); held != 0 {
+		t.Fatalf("waiting request holds %d API connections, want 0", held)
+	}
+	other.Release()
+	rec := <-done
+	if rec.Code != http.StatusOK {
+		t.Fatalf("request after the slot freed = %d %s", rec.Code, rec.Body)
 	}
 }

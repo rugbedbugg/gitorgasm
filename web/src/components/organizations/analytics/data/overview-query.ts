@@ -13,7 +13,7 @@ export const overviewKeys = createQueryKeys('analytics-overview');
 export function overviewQueryOptions(login: string, range: PeriodRange, client?: AxiosInstance) {
   // eslint-disable-next-line @tanstack/query/exhaustive-deps -- the key holds every request input; the transport only picks the origin
   return queryOptions({
-    queryKey: [...overviewKeys.detail(login), range] as const,
+    queryKey: overviewKeys.detail(login, range),
     queryFn: ({ signal }) =>
       request({
         url: `${apiRoutes.org(login)}/analytics/overview`,

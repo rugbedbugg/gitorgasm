@@ -21,16 +21,22 @@ fn record(size: usize) {
     }
 }
 
+// SAFETY: every method forwards its arguments unchanged to `System`, so the caller's
+// GlobalAlloc contract is passed straight through; `record` only touches atomics and never allocates.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         record(l.size());
+        // SAFETY: the caller upholds `GlobalAlloc::alloc`'s contract for `l`.
         unsafe { System.alloc(l) }
     }
     unsafe fn dealloc(&self, p: *mut u8, l: Layout) {
+        // SAFETY: `p` was returned by this allocator, which is `System`, with layout `l`.
         unsafe { System.dealloc(p, l) }
     }
     unsafe fn realloc(&self, p: *mut u8, l: Layout, new: usize) -> *mut u8 {
+        // Count the whole new size: Go's -benchmem counts the full array that slice growth allocates.
         record(new);
+        // SAFETY: `p` came from `System` with layout `l`, and the caller upholds `realloc`'s contract for `new`.
         unsafe { System.realloc(p, l, new) }
     }
 }
@@ -58,7 +64,8 @@ fn run<T>(name: &str, iters: usize, mut f: impl FnMut() -> T) {
     let count = ALLOC_COUNT.load(Relaxed) - c0;
     times.sort();
     let pct = |p: f64| times[((iters - 1) as f64 * p).round() as usize];
-    let mean = times.iter().sum::<Duration>() / iters as u32;
+    let divisor = u32::try_from(iters).expect("iteration count fits in u32");
+    let mean = times.iter().sum::<Duration>() / divisor;
     println!(
         "{name:<12} iters={iters} median={:?} p95={:?} mean={:?} min={:?} B/op={bytes} allocs/op={count}",
         pct(0.5),
@@ -75,6 +82,10 @@ fn main() {
         .map(String::as_str)
         .unwrap_or("../fixtures/repos.json");
     let iters: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(50);
+    if iters == 0 || u32::try_from(iters).is_err() {
+        eprintln!("bench: iterations must be between 1 and {}", u32::MAX);
+        std::process::exit(2);
+    }
 
     let data = std::fs::read(path).expect("read fixture");
     let recs = parse_repos(&data).expect("parse");

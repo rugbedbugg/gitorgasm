@@ -168,6 +168,15 @@ audit reads can inspect all rows of the bound tenant. Capacity checks return
 only a boolean so hidden actors/other installations still consume queue slots.
 Worker parent access survives soft deletion for safe no-replay finalization.
 
+The owner rule is enforced in the API, not in policy. `audit_events` and
+`scoring_presets` policies check only the bound tenant, so any granted member's
+transaction could read audit rows or write presets. The handlers allow that only
+after a live GitHub owner check on the session's own token (`readOwner`,
+`presetOwner`); a role cached in the database would go stale when an owner is
+demoted, so none is stored. Tests pin the boundary:
+`TestAdministrationAuditIsOwnerOnlyByLiveRole` and
+`TestPresetMutationsRecheckLiveOwnerAndHideOtherTenants`.
+
 Only private-pool system stores bypass policies: opaque cookie lookup, atomic
 verified OAuth/grant bootstrap, raw webhook discovery/global revocation, reconcile
 enumeration and retention/metrics maintenance. Business handlers receive no

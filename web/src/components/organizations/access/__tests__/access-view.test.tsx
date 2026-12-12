@@ -41,9 +41,9 @@ const administration = {
   },
 };
 
-function renderView() {
+function renderView(data = access) {
   vi.spyOn(api, 'request').mockImplementation(async (config: AxiosRequestConfig) => ({
-    data: config.url?.endsWith('/administration') ? administration : access,
+    data: config.url?.endsWith('/administration') ? administration : data,
   }));
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -53,6 +53,12 @@ function renderView() {
       </TooltipProvider>
     </QueryClientProvider>
   );
+}
+
+// A word inside an sr-only element is read aloud but never seen.
+function expectVisible(word: string) {
+  const matches = screen.getAllByText(word);
+  for (const match of matches) expect(match.closest('.sr-only')).toBeNull();
 }
 
 describe('AccessView', () => {
@@ -78,5 +84,21 @@ describe('AccessView', () => {
       'datetime',
       '2026-12-04T09:00:00.000Z'
     );
+  });
+
+  it('shows each status as a word, not only a colored icon', async () => {
+    renderView({
+      ...access,
+      events: ['push', 'pull_request'],
+      requirements: access.requirements.filter(requirement => requirement.key !== 'pull_request'),
+    });
+    await screen.findByRole('region', { name: 'Permissions' });
+    for (const word of ['Granted', 'Missing', 'Active', 'Subscribed']) expectVisible(word);
+  });
+
+  it('shows a suspended installation as a word', async () => {
+    renderView({ ...access, suspended: true });
+    await screen.findByRole('region', { name: 'Permissions' });
+    expectVisible('Suspended');
   });
 });

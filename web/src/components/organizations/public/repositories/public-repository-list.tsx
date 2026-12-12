@@ -14,6 +14,7 @@ import {
 
 import { KIND_OPTIONS } from '../../repositories/repository-filters';
 import { RepositoryTable } from '../../repositories/repository-table';
+import { publicRepositoryRequest } from '../../repositories/repository-url';
 import { useRepositoryFilters } from '../../repositories/use-repository-filters';
 import { usePublicRepositories } from '../data';
 import { PublicReadError } from '../feedback/public-read-error';
@@ -23,13 +24,17 @@ export function PublicRepositoryList({ login }: { login: string }) {
   const search = useSearchParam();
   const filters = useRepositoryFilters();
   const { sort, order } = filters.sort;
-  const repositories = usePublicRepositories(login, {
-    page,
-    per_page: perPage,
-    ...(search.q ? { q: search.q } : {}),
-    ...(sort !== 'name' || order !== 'asc' ? { sort, order } : {}),
-    ...(filters.kind !== 'all' ? { kind: filters.kind } : {}),
-  });
+  const repositories = usePublicRepositories(
+    login,
+    publicRepositoryRequest({
+      page,
+      per_page: perPage,
+      q: search.q,
+      sort,
+      order,
+      kind: filters.kind,
+    })
+  );
   const data = repositories.data;
 
   return (

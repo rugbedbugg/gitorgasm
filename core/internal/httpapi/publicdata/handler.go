@@ -37,6 +37,9 @@ const (
 	ReportSourceLimit = 5
 	ReportWindow      = time.Hour
 	globalKey         = "global"
+	// MaxConcurrent bounds anonymous requests in flight. Each can hold an API connection for up to
+	// statementTimeout, and the API pool has 10 by default, so most stay free for signed-in users.
+	MaxConcurrent = 4
 )
 
 // Handler serves the /v1/public routes. SystemPool is used only to resolve an installation by login.

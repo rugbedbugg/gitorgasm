@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,13 +45,13 @@ func TestAdministrationInvitesOnlyNewUsersAndNeverReplays(t *testing.T) {
 	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"new-user"},{"kind":"login","login":"member"},{"kind":"login","login":"pending"},{"kind":"login","login":"company"},{"kind":"login","login":"missing"}]}`)
 	f.onWrite = func(string) {
 		var status string
-		if err := a.pool.QueryRow(context.Background(), `SELECT status FROM administration_targets WHERE operation_id=$1 AND position=0`, id).Scan(&status); err != nil || status != "running" {
+		if err := a.pool.QueryRow(t.Context(), `SELECT status FROM administration_targets WHERE operation_id=$1 AND position=0`, id).Scan(&status); err != nil || status != "running" {
 			t.Errorf("write was not durably marked running: %s, %v", status, err)
 		}
 	}
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "completed", "new-user=invited:invitation_sent member=unchanged:already_member pending=unchanged:already_invited company=failed:not_a_user missing=failed:user_not_found")
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	writes, _ := f.recorded()
 	if len(writes) != 1 || !strings.Contains(writes[0], `POST /orgs/acme/invitations {"invitee_id":20,"role":"direct_member"}`) {
 		t.Fatalf("invitation writes = %v", writes)
@@ -67,7 +68,7 @@ func TestAdministrationTeamPreservesMaintainersAndSeparatesPending(t *testing.T)
 	f.members["active"] = orgMember{ID: 22, State: "active", Role: "member"}
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"team_membership","team_slug":"core","mode":"execute","targets":[{"kind":"login","login":"maintainer"},{"kind":"login","login":"pending"},{"kind":"login","login":"active"},{"kind":"login","login":"outsider"}]}`)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "completed", "maintainer=unchanged:already_team_member pending=unchanged:already_team_member active=succeeded:team_member_added outsider=invited:team_invitation_sent")
 	writes, _ := f.recorded()
 	var maintainerRole string
@@ -90,14 +91,14 @@ func TestAdministrationRolesRequireActiveMemberAndStableSelfIdentity(t *testing.
 	f.members["pending"] = orgMember{ID: 22, State: "pending", Role: "member"}
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"organization_role","role":"member","mode":"execute","targets":[{"kind":"login","login":"renamed-alice"},{"kind":"login","login":"owner"},{"kind":"login","login":"member"},{"kind":"login","login":"pending"},{"kind":"login","login":"outsider"}]}`)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "completed", "renamed-alice=failed:self_demotion_forbidden owner=succeeded:role_changed member=unchanged:role_unchanged pending=failed:active_member_required outsider=failed:active_member_required")
 	writes, _ := f.recorded()
 	if len(writes) != 1 || !strings.Contains(writes[0], "PUT /orgs/acme/memberships/owner") {
 		t.Fatalf("role change invited/demoted another account: %v", writes)
 	}
 	promote := a.submit(t, `{"kind":"organization_role","role":"admin","mode":"execute","targets":[{"kind":"login","login":"member"}]}`)
-	a.run(context.Background(), t, promote)
+	a.run(t.Context(), t, promote)
 	assertAdminResults(t, a, promote, "completed", "member=succeeded:role_changed")
 }
 
@@ -123,20 +124,20 @@ func TestAdministrationStopsWithoutReplayingAmbiguousWrites(t *testing.T) {
 			f.writeStatus["first"] = tc.status
 			a := newAdminFixture(t, f)
 			id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			status, rest := "completed", "second=invited:invitation_sent"
 			wantWrites := 2
 			if tc.interrupted {
 				status, rest, wantWrites = "interrupted", "second=not_attempted:"+tc.remaining, 1
 			}
 			assertAdminResults(t, a, id, status, "first="+tc.wantStatus+":"+tc.wantCode+" "+rest)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			writes, _ := f.recorded()
 			if len(writes) != wantWrites {
 				t.Fatalf("write count = %d, want %d (including duplicate delivery)", len(writes), wantWrites)
 			}
 			var messages string
-			rows, err := a.pool.Query(context.Background(), `SELECT coalesce(code,'') FROM administration_targets WHERE operation_id=$1`, id)
+			rows, err := a.pool.Query(t.Context(), `SELECT coalesce(code,'') FROM administration_targets WHERE operation_id=$1`, id)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -173,21 +174,21 @@ func TestAdministrationReauthorizesEachTarget(t *testing.T) {
 				case "token":
 					f.ownerRole = "revoked"
 				case "session":
-					_, err := a.pool.Exec(context.Background(), `DELETE FROM sessions WHERE id_hash=$1`, secure.Hash(actorSession))
+					_, err := a.pool.Exec(t.Context(), `DELETE FROM sessions WHERE id_hash=$1`, secure.Hash(actorSession))
 					if err != nil {
 						t.Error(err)
 					}
 				case "grant":
-					_, err := a.pool.Exec(context.Background(), `DELETE FROM user_installations WHERE user_id=$1`, a.userID)
+					_, err := a.pool.Exec(t.Context(), `DELETE FROM user_installations WHERE user_id=$1`, a.userID)
 					if err != nil {
 						t.Error(err)
 					}
 				case "deleted":
-					if _, err := a.pool.Exec(context.Background(), `UPDATE installations SET deleted_at = now() WHERE github_id = $1`, instID); err != nil {
+					if _, err := a.pool.Exec(t.Context(), `UPDATE installations SET deleted_at = now() WHERE github_id = $1`, instID); err != nil {
 						t.Error(err)
 					}
 				case "suspended":
-					if _, err := a.pool.Exec(context.Background(), `UPDATE installations SET suspended_at = now() WHERE github_id = $1`, instID); err != nil {
+					if _, err := a.pool.Exec(t.Context(), `UPDATE installations SET suspended_at = now() WHERE github_id = $1`, instID); err != nil {
 						t.Error(err)
 					}
 				}
@@ -205,7 +206,7 @@ func TestAdministrationReauthorizesEachTarget(t *testing.T) {
 				code = "installation_suspended"
 			}
 			id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			assertAdminResults(t, a, id, "interrupted", "first=invited:invitation_sent second=not_attempted:"+code)
 			writes, _ := f.recorded()
 			if len(writes) != 1 {
@@ -222,7 +223,7 @@ func TestAdministrationCancellationFinalizesAttemptAndRemainder(t *testing.T) {
 	f.writeStatus["first"] = blockWrite
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
 	go func() {
@@ -243,7 +244,7 @@ func TestAdministrationCancellationFinalizesAttemptAndRemainder(t *testing.T) {
 		t.Fatal("worker did not finish cancellation")
 	}
 	assertAdminResults(t, a, id, "interrupted", "first=unknown:outcome_unknown second=not_attempted:interrupted")
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	writes, _ := f.recorded()
 	if len(writes) != 1 {
 		t.Fatalf("cancelled write replayed: %v", writes)
@@ -256,14 +257,14 @@ func TestAdministrationPreviouslyClaimedOperationCannotReplay(t *testing.T) {
 	f.user("second", 21, "User")
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
-	claimed, err := adminstore.ClaimOperation(context.Background(), a.pool, id)
+	claimed, err := adminstore.ClaimOperation(t.Context(), a.pool, id)
 	if err != nil || !claimed {
 		t.Fatalf("claim: %v, %v", claimed, err)
 	}
-	if err := adminstore.StartTarget(context.Background(), a.pool, id, 0); err != nil {
+	if err := adminstore.StartTarget(t.Context(), a.pool, id, 0); err != nil {
 		t.Fatal(err)
 	}
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "interrupted", "first=unknown:outcome_unknown second=not_attempted:interrupted")
 	writes, _ := f.recorded()
 	if len(writes) != 0 {
@@ -281,7 +282,7 @@ func TestAdministrationGlobalLockSerializesDistinctBatches(t *testing.T) {
 	f.onWrite = func(string) { close(entered); <-release }
 	done := make(chan error, 1)
 	go func() {
-		done <- a.worker.Work(context.Background(), &river.Job[queue.AdministerOrganization]{Args: queue.AdministerOrganization{OperationID: first, InstallationID: instID}})
+		done <- a.worker.Work(t.Context(), &river.Job[queue.AdministerOrganization]{Args: queue.AdministerOrganization{OperationID: first, InstallationID: instID}})
 	}()
 	select {
 	case <-entered:
@@ -290,7 +291,7 @@ func TestAdministrationGlobalLockSerializesDistinctBatches(t *testing.T) {
 	}
 	// A separately constructed worker represents another process/replica sharing PostgreSQL.
 	replica := *a.worker
-	err := replica.Work(context.Background(), &river.Job[queue.AdministerOrganization]{Args: queue.AdministerOrganization{OperationID: second, InstallationID: instID}})
+	err := replica.Work(t.Context(), &river.Job[queue.AdministerOrganization]{Args: queue.AdministerOrganization{OperationID: second, InstallationID: instID}})
 	if _, ok := errors.AsType[*river.JobSnoozeError](err); !ok {
 		close(release)
 		t.Fatalf("contending batch = %v; want snooze", err)
@@ -304,7 +305,7 @@ func TestAdministrationGlobalLockSerializesDistinctBatches(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.set(func(f *orgGitHub) { f.onWrite = nil })
-	a.run(context.Background(), t, second)
+	a.run(t.Context(), t, second)
 	assertAdminResults(t, a, first, "completed", "first=invited:invitation_sent")
 	assertAdminResults(t, a, second, "completed", "first=invited:invitation_sent")
 }
@@ -326,7 +327,7 @@ func TestAdministrationPacesWritesBeforeFreshAuthorization(t *testing.T) {
 		}
 	}
 	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "completed", "first=invited:invitation_sent second=invited:invitation_sent")
 	f.set(func(f *orgGitHub) {
 		if len(f.ownerChecks) < 2 || f.ownerChecks[len(f.ownerChecks)-1].Sub(first) < a.worker.WriteInterval {
@@ -342,7 +343,7 @@ func TestAdministrationRevalidatesTeamBeforeEachWrite(t *testing.T) {
 	f.onWrite = func(string) { f.teamMissing = true }
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"team_membership","team_slug":"core","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "interrupted", "first=invited:team_invitation_sent second=failed:team_not_found")
 	writes, _ := f.recorded()
 	if len(writes) != 1 {
@@ -356,7 +357,7 @@ func TestAdministrationWriteValidationDoesNotExposeUpstreamError(t *testing.T) {
 	f.writeStatus["first"] = http.StatusUnprocessableEntity
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"}]}`)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "completed", "first=failed:github_invalid")
 }
 
@@ -379,7 +380,7 @@ func TestAdministrationReadFailuresNeverBecomeAttemptedWrites(t *testing.T) {
 			f.readStatus = map[string]int{tc.path: tc.status}
 			a := newAdminFixture(t, f)
 			id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"},{"kind":"login","login":"third"}]}`)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			assertAdminResults(t, a, id, "interrupted", "first=invited:invitation_sent second=not_attempted:"+tc.code+" third=not_attempted:"+tc.code)
 			writes, _ := f.recorded()
 			if len(writes) != 1 {
@@ -401,7 +402,7 @@ func TestAdministrationDurableBoundaryFailureNeverReplaysWrite(t *testing.T) {
 			if boundary == "finish" {
 				condition = "OLD.status = 'running' AND NEW.status = 'invited'"
 			}
-			_, err := a.pool.Exec(context.Background(), `
+			_, err := a.pool.Exec(t.Context(), `
 				CREATE FUNCTION reject_admin_boundary() RETURNS trigger LANGUAGE plpgsql AS $$
 				BEGIN RAISE EXCEPTION 'private-detail token-alice'; END; $$;
 				CREATE TRIGGER reject_admin_boundary BEFORE UPDATE ON administration_targets
@@ -409,7 +410,7 @@ func TestAdministrationDurableBoundaryFailureNeverReplaysWrite(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = a.worker.Work(context.Background(), &river.Job[queue.AdministerOrganization]{Args: queue.AdministerOrganization{OperationID: id, InstallationID: instID}})
+			err = a.worker.Work(t.Context(), &river.Job[queue.AdministerOrganization]{Args: queue.AdministerOrganization{OperationID: id, InstallationID: instID}})
 			if err == nil {
 				t.Fatal("durable boundary failure was not reported")
 			}
@@ -421,7 +422,7 @@ func TestAdministrationDurableBoundaryFailureNeverReplaysWrite(t *testing.T) {
 				want, writeCount = "first=unknown:outcome_unknown second=not_attempted:interrupted", 1
 			}
 			assertAdminResults(t, a, id, "interrupted", want)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			writes, _ := f.recorded()
 			if len(writes) != writeCount {
 				t.Fatalf("write count = %d; want %d", len(writes), writeCount)
@@ -446,9 +447,9 @@ func TestAdministrationMembershipChangedDuringRoleWriteIsUnknown(t *testing.T) {
 			}
 			a := newAdminFixture(t, f)
 			id := a.submit(t, `{"kind":"organization_role","role":"admin","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			assertAdminResults(t, a, id, "interrupted", "first=unknown:membership_changed second=not_attempted:membership_changed")
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			writes, _ := f.recorded()
 			if len(writes) != 1 {
 				t.Fatalf("ambiguous role write replayed: %v", writes)
@@ -461,7 +462,7 @@ func TestAdministrationLockDoesNotBlockAnotherInstallation(t *testing.T) {
 	f := newOrgGitHub()
 	f.user("first", 20, "User")
 	a := newAdminFixture(t, f)
-	ctx := context.Background()
+	ctx := t.Context()
 	other := int64(20)
 	if err := tenancy.UpsertInstallation(ctx, a.pool, &models.Installation{ID: other, RepositorySelection: "all", Account: &models.Account{ID: 200, Login: "globex", Type: "Organization"}}); err != nil {
 		t.Fatal(err)
@@ -541,8 +542,8 @@ func TestAdministrationNewResourceActions(t *testing.T) {
 			}
 			a := newAdminFixture(t, f)
 			id := a.submit(t, tc.body)
-			a.run(context.Background(), t, id)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
+			a.run(t.Context(), t, id)
 			assertAdminResults(t, a, id, "completed", tc.result)
 			writes, _ := f.recorded()
 			if len(writes) != 1 || !strings.HasPrefix(writes[0], tc.method+" ") {
@@ -554,7 +555,7 @@ func TestAdministrationNewResourceActions(t *testing.T) {
 			if tc.name == "team name with spaces" {
 				var resultID *int64
 				var slug *string
-				if err := a.pool.QueryRow(context.Background(), `SELECT result_id,result_slug FROM administration_targets WHERE operation_id=$1`, id).Scan(&resultID, &slug); err != nil {
+				if err := a.pool.QueryRow(t.Context(), `SELECT result_id,result_slug FROM administration_targets WHERE operation_id=$1`, id).Scan(&resultID, &slug); err != nil {
 					t.Fatal(err)
 				}
 				if resultID == nil || *resultID != 91 || slug == nil || *slug != "github-returned-slug" {
@@ -562,10 +563,10 @@ func TestAdministrationNewResourceActions(t *testing.T) {
 				}
 			}
 			var auditCount, followups int
-			if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM audit_events WHERE action='organization.administration_item' AND target=$1`, "administration_operation:"+id).Scan(&auditCount); err != nil {
+			if err := a.pool.QueryRow(t.Context(), `SELECT count(*) FROM audit_events WHERE action='organization.administration_item' AND target=$1`, "administration_operation:"+id).Scan(&auditCount); err != nil {
 				t.Fatal(err)
 			}
-			if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM river_job WHERE kind='sync_people'`).Scan(&followups); err != nil {
+			if err := a.pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job WHERE kind='sync_people'`).Scan(&followups); err != nil {
 				t.Fatal(err)
 			}
 			if auditCount != 1 || followups != 1 {
@@ -599,12 +600,12 @@ func TestAdministrationPlansAllKindsWithoutWriting(t *testing.T) {
 			f.invitations[1] = []models.OrganizationInvitation{{ID: 82}}
 			a := newAdminFixture(t, f)
 			id := a.submit(t, body)
-			a.run(context.Background(), t, id)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
+			a.run(t.Context(), t, id)
 			var status, targetStatus, prediction, code string
 			var duration time.Duration
 			var ready, expires time.Time
-			if err := a.pool.QueryRow(context.Background(), `SELECT o.status,o.completed_at,o.plan_expires_at,t.status,t.predicted_status,t.predicted_code FROM administration_operations o JOIN administration_targets t ON t.operation_id=o.id WHERE o.id=$1`, id).Scan(&status, &ready, &expires, &targetStatus, &prediction, &code); err != nil {
+			if err := a.pool.QueryRow(t.Context(), `SELECT o.status,o.completed_at,o.plan_expires_at,t.status,t.predicted_status,t.predicted_code FROM administration_operations o JOIN administration_targets t ON t.operation_id=o.id WHERE o.id=$1`, id).Scan(&status, &ready, &expires, &targetStatus, &prediction, &code); err != nil {
 				t.Fatal(err)
 			}
 			duration = expires.Sub(ready)
@@ -613,7 +614,7 @@ func TestAdministrationPlansAllKindsWithoutWriting(t *testing.T) {
 				t.Fatalf("plan %s %s %s:%s expiry %s writes %v", status, targetStatus, prediction, code, duration, writes)
 			}
 			var count int
-			if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM river_job WHERE kind='sync_people'`).Scan(&count); err != nil {
+			if err := a.pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job WHERE kind='sync_people'`).Scan(&count); err != nil {
 				t.Fatal(err)
 			}
 			if count != 0 {
@@ -647,7 +648,7 @@ func TestAdministrationPrechecksNoopsSelfRemovalAndConflicts(t *testing.T) {
 			}
 			a := newAdminFixture(t, f)
 			id := a.submit(t, tc.body)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
 			assertAdminResults(t, a, id, "completed", tc.result)
 			writes, _ := f.recorded()
 			if len(writes) != 0 {
@@ -667,7 +668,7 @@ func TestAdministrationOwnerLostDuringPrecheckPreventsWrite(t *testing.T) {
 	}
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"selected"}]}`)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "interrupted", "selected=not_attempted:not_owner")
 	writes, _ := f.recorded()
 	if len(writes) != 0 {
@@ -682,16 +683,16 @@ func TestAdministrationDurableCancellationBetweenTargets(t *testing.T) {
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
 	f.onWrite = func(string) {
-		err := pgx.BeginFunc(context.Background(), a.pool, func(tx pgx.Tx) error {
-			_, err := adminstore.CancelOperation(context.Background(), tx, a.userID, instID, id, "cancel-fixture")
+		err := pgx.BeginFunc(t.Context(), a.pool, func(tx pgx.Tx) error {
+			_, err := adminstore.CancelOperation(t.Context(), tx, a.userID, instID, id, "cancel-fixture")
 			return err
 		})
 		if err != nil {
 			t.Error(err)
 		}
 	}
-	a.run(context.Background(), t, id)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "interrupted", "first=invited:invitation_sent second=not_attempted:cancelled")
 	writes, _ := f.recorded()
 	if len(writes) != 1 {
@@ -712,8 +713,8 @@ func TestAdministrationMissingSuccessfulTeamIdentityIsUnknownAndNeverReplayed(t 
 				ref = "core"
 			}
 			id := a.submit(t, body)
-			a.run(context.Background(), t, id)
-			a.run(context.Background(), t, id)
+			a.run(t.Context(), t, id)
+			a.run(t.Context(), t, id)
 			assertAdminResults(t, a, id, "interrupted", ref+"=unknown:outcome_unknown")
 			writes, _ := f.recorded()
 			if len(writes) != 1 {
@@ -728,8 +729,8 @@ func TestAdministrationConfirmedPlanRechecksChangedMembershipAndIdempotency(t *t
 	f.user("selected", 20, "User")
 	a := newAdminFixture(t, f)
 	planID := a.submit(t, `{"kind":"invite","mode":"plan","targets":[{"kind":"login","login":"selected"}]}`)
-	a.run(context.Background(), t, planID)
-	ctx := context.Background()
+	a.run(t.Context(), t, planID)
+	ctx := t.Context()
 	confirm := func() (adminstore.Operation, bool, error) {
 		var op adminstore.Operation
 		var created bool
@@ -765,15 +766,15 @@ func TestAdministrationTeamWriteConflictDoesNotChooseExistingResource(t *testing
 	f.writeStatus["team"] = http.StatusUnprocessableEntity
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"team_create","mode":"execute","targets":[],"payload":{"name":"New People","privacy":"secret"}}`)
-	a.run(context.Background(), t, id)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "completed", "New People=failed:team_conflict")
 	writes, _ := f.recorded()
 	if len(writes) != 1 {
 		t.Fatalf("conflict replayed: %v", writes)
 	}
 	var count int
-	if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM river_job WHERE kind='sync_people'`).Scan(&count); err != nil {
+	if err := a.pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job WHERE kind='sync_people'`).Scan(&count); err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {
@@ -797,7 +798,7 @@ func TestAdministrationInvitationCancellationRequiresCompleteLiveLookup(t *testi
 	}
 	a := newAdminFixture(t, f)
 	id := a.submit(t, `{"kind":"invitation_cancellation","mode":"execute","targets":[{"kind":"invitation","id":82}]}`)
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "interrupted", "82=not_attempted:github_unavailable")
 	writes, _ := f.recorded()
 	if pages != 2 || len(writes) != 0 {
@@ -819,7 +820,7 @@ func TestAdministrationJobCannotDiscoverOrExecuteAnotherInstallation(t *testing.
 		{name: "different installation", installation: instID + 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := a.worker.Work(context.Background(), &river.Job[queue.AdministerOrganization]{
+			err := a.worker.Work(t.Context(), &river.Job[queue.AdministerOrganization]{
 				Args: queue.AdministerOrganization{OperationID: id, InstallationID: tc.installation},
 			})
 			if (err != nil) != tc.wantError {
@@ -835,6 +836,35 @@ func TestAdministrationJobCannotDiscoverOrExecuteAnotherInstallation(t *testing.
 			}
 		})
 	}
-	a.run(context.Background(), t, id)
+	a.run(t.Context(), t, id)
 	assertAdminResults(t, a, id, "completed", "first=invited:invitation_sent")
+}
+
+// endsAfterWrite reports an ended context from Err without closing Done, so an in-flight GitHub
+// call still completes; this models the job deadline passing just after GitHub applied a write.
+type endsAfterWrite struct {
+	context.Context
+	ended atomic.Bool
+}
+
+func (c *endsAfterWrite) Err() error {
+	if c.ended.Load() {
+		return context.Canceled
+	}
+	return c.Context.Err()
+}
+
+func TestAdministrationKeepsWriteOutcomeWhenJobEndsRightAfter(t *testing.T) {
+	f := newOrgGitHub()
+	f.user("first", 20, "User")
+	f.user("second", 21, "User")
+	a := newAdminFixture(t, f)
+	id := a.submit(t, `{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"first"},{"kind":"login","login":"second"}]}`)
+	ctx := &endsAfterWrite{Context: t.Context()}
+	f.onWrite = func(string) { ctx.ended.Store(true) }
+	_ = a.worker.Work(ctx, &river.Job[queue.AdministerOrganization]{Args: queue.AdministerOrganization{OperationID: id, InstallationID: instID}})
+	assertAdminResults(t, a, id, "interrupted", "first=invited:invitation_sent second=not_attempted:interrupted")
+	if writes, _ := f.recorded(); len(writes) != 1 {
+		t.Fatalf("writes = %v, want only the first invitation", writes)
+	}
 }

@@ -3,7 +3,7 @@ import { OptionGroup } from './option-group';
 
 const KINDS = Object.keys(ACTION_LABELS) as Draft['kind'][];
 
-function helpText(kind: Draft['kind'], org: string) {
+function helpText(kind: Draft['kind'], org: string): string {
   switch (kind) {
     case 'invite':
       return `GitHub invites each person to join ${org} as a member.`;

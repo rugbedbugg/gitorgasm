@@ -1,7 +1,7 @@
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use gitorgasm_scoring::{ScoreQuery, ScoringCatalog};
+use gitorgasm_scoring::{ScoreQuery, score};
 
 mod workload;
 
@@ -20,10 +20,9 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     if limit == 0 {
         return Err("--limit-seconds must be positive".into());
     }
-    let mut catalog = ScoringCatalog::default();
-    catalog.replace_organization("bench", workload::signals(), vec![], vec![])?;
+    let signals = workload::signals();
     let started = Instant::now();
-    let scores = catalog.query("bench", &ScoreQuery::default())?;
+    let scores = score(&signals, &[], &[], &ScoreQuery::default())?;
     let elapsed = started.elapsed();
     println!(
         "events={EVENTS} contributors={} repositories={} teams={} elapsed_seconds={:.3}",

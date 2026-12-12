@@ -42,7 +42,7 @@ var (
 func startHolder(t *testing.T, r *Runner, installationID, userID int64) <-chan error {
 	t.Helper()
 	done := make(chan error, 1)
-	go func() { done <- r.Validate(context.Background(), installationID, userID, hold) }()
+	go func() { done <- r.Validate(t.Context(), installationID, userID, hold) }()
 	for deadline := time.Now().Add(2 * time.Second); !r.holds(installationID, userID); time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("holder never took its slots")
@@ -84,7 +84,7 @@ func TestOneTenantCannotTakeBothSlots(t *testing.T) {
 			holder := startHolder(t, r, tc.holdInst, tc.holdUser)
 
 			begin := time.Now()
-			err := r.Validate(context.Background(), tc.greedyInst, tc.greedyUser, fast)
+			err := r.Validate(t.Context(), tc.greedyInst, tc.greedyUser, fast)
 			if !errors.Is(err, ErrBusy) {
 				t.Fatalf("second request from the same tenant = %v, want ErrBusy", err)
 			}
@@ -95,7 +95,7 @@ func TestOneTenantCannotTakeBothSlots(t *testing.T) {
 				t.Fatalf("busy took %s", time.Since(begin))
 			}
 			// Another tenant gets the free slot while the first tenant's call is still running.
-			if err := r.Validate(context.Background(), tc.otherInst, tc.otherUser, fast); err != nil {
+			if err := r.Validate(t.Context(), tc.otherInst, tc.otherUser, fast); err != nil {
 				t.Fatalf("other tenant = %v, want success", err)
 			}
 			release()
@@ -111,7 +111,7 @@ func TestTenantWaiterRunsWhenHolderFinishesInTime(t *testing.T) {
 	r := New(bin, 2, 5*time.Second)
 	holder := startHolder(t, r, 10, 1)
 	result := make(chan error, 1)
-	go func() { result <- r.Validate(context.Background(), 10, 1, fast) }()
+	go func() { result <- r.Validate(t.Context(), 10, 1, fast) }()
 	time.Sleep(50 * time.Millisecond)
 	select {
 	case err := <-result:
@@ -131,7 +131,7 @@ func TestTenantEntriesAreRemovedWhenIdle(t *testing.T) {
 	bin, release := fakeBinary(t)
 	r := New(bin, 2, 5*time.Second)
 	holder := startHolder(t, r, 10, 1)
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
 	defer cancel()
 	if err := r.Validate(ctx, 10, 1, fast); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("waiter = %v, want deadline exceeded", err)
@@ -167,7 +167,7 @@ func TestCalculateReleasesInputAfterEveryOutcome(t *testing.T) {
 				t.Fatal(err)
 			}
 			runner := New(bin, 1, time.Second)
-			release, err := runner.acquire(context.Background(), 10, 1)
+			release, err := runner.acquire(t.Context(), 10, 1)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -182,7 +182,7 @@ func TestCalculateReleasesInputAfterEveryOutcome(t *testing.T) {
 					t.Error(err)
 				}
 			}()
-			ctx, cancel := context.WithCancel(context.Background())
+			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			if tc.cancelled {
 				cancel()
@@ -198,5 +198,60 @@ func TestCalculateReleasesInputAfterEveryOutcome(t *testing.T) {
 				t.Fatal("calculation retained scorer or tenant reservations")
 			}
 		})
+	}
+}
+
+func TestTryReserveNeverWaits(t *testing.T) {
+	bin, release := fakeBinary(t)
+	r := New(bin, 2, 5*time.Second)
+	holder := startHolder(t, r, 10, 1)
+	begin := time.Now()
+	if res := r.TryReserve(10, 1); res != nil {
+		t.Fatal("same tenant reserved a second slot")
+	}
+	if time.Since(begin) > 100*time.Millisecond {
+		t.Fatalf("TryReserve waited %s", time.Since(begin))
+	}
+	other := r.TryReserve(11, 2)
+	if other == nil {
+		t.Fatal("another tenant could not reserve the free slot")
+	}
+	if r.TryReserve(12, 3) != nil {
+		t.Fatal("reserved more slots than the runner has")
+	}
+	other.Release()
+	other.Release()
+	release()
+	if err := <-holder; err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range []*tenantLimiter{r.users, r.installations} {
+		l.mu.Lock()
+		n := len(l.held)
+		l.mu.Unlock()
+		if n != 0 || len(r.slots) != 0 {
+			t.Fatalf("leaked entries=%d process slots=%d", n, len(r.slots))
+		}
+	}
+}
+
+func TestPrepareUserInputRequiresReservation(t *testing.T) {
+	r := New("unused", 1, time.Second)
+	if _, err := r.PrepareUserInput(t.Context(), nil, nil, 10, 1, "acme", fast); err == nil {
+		t.Fatal("input prepared without a reservation")
+	}
+}
+
+func TestValidateDoesNotWaitForStrayChildPipes(t *testing.T) {
+	bin := filepath.Join(t.TempDir(), "score")
+	// The background sleep inherits stderr, so Wait would block until it exits without WaitDelay.
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\nsleep 30 &\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r := New(bin, 1, time.Second)
+	begin := time.Now()
+	_ = r.Validate(t.Context(), 10, 1, fast)
+	if elapsed := time.Since(begin); elapsed > 10*time.Second {
+		t.Fatalf("Validate waited %s for a stray child", elapsed)
 	}
 }

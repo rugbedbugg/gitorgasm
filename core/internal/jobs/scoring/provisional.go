@@ -3,6 +3,7 @@ package scoring
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -35,7 +36,7 @@ func (w *ProvisionalWorker) Work(ctx context.Context, job *river.Job[queue.Score
 		return err
 	})
 	if err != nil {
-		return err
+		return fmt.Errorf("provisional score: reserve: %w", err)
 	}
 	if delay > 0 {
 		return river.JobSnooze(delay)
@@ -71,11 +72,11 @@ func (w *ProvisionalWorker) Work(ctx context.Context, job *river.Job[queue.Score
 		return river.JobCancel(err)
 	}
 	if err != nil {
-		return err
+		return fmt.Errorf("provisional score: prepare input: %w", err)
 	}
 	result, err := w.Scorer.Calculate(ctx, input)
 	if err != nil {
-		return err
+		return fmt.Errorf("provisional score: calculate: %w", err)
 	}
 	err = store.WithWorker(ctx, w.Pool, id, func(tx pgx.Tx) error {
 		return scores.StoreWorkerProvisionalSnapshot(ctx, tx, id, generation, asOf, result)

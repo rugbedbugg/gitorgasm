@@ -12,21 +12,23 @@ import { PublicReadError } from '../feedback/public-read-error';
 import { PublicDataNotice } from '../notice/public-data-notice';
 import { ReportState } from '../report/report-state';
 import { PublicScoreTabs } from './public-score-tabs';
+import { publicScoreRequest } from './public-score-url';
 import { usePublicScoreParams } from './use-public-score-params';
 
 export function PublicScoresView({ login }: { login: string }) {
   const params = usePublicScoreParams();
   const organization = usePublicOrganization(login);
-  const scores = usePublicScores(login, {
-    view: params.view,
-    page: params.page,
-    per_page: params.perPage,
-    ...(params.q ? { q: params.q } : {}),
-    // Defaults stay off the wire so the default board keeps one cache entry.
-    ...(params.sort !== 'rank' || params.order !== 'asc'
-      ? { sort: params.sort, order: params.order }
-      : {}),
-  });
+  const scores = usePublicScores(
+    login,
+    publicScoreRequest({
+      view: params.view,
+      page: params.page,
+      per_page: params.perPage,
+      q: params.q,
+      sort: params.sort,
+      order: params.order,
+    })
+  );
   const data = scores.data;
   const missing = isPublicDataMissing(scores.error);
   const pending = isScoresPending(scores.error);

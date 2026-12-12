@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"runtime/debug"
 
+	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/requestid"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/response"
 )
 
@@ -17,7 +18,8 @@ func Recoverer(log *slog.Logger, next http.Handler) http.Handler {
 				if err, ok := v.(error); ok && errors.Is(err, http.ErrAbortHandler) {
 					panic(v)
 				}
-				log.ErrorContext(r.Context(), "panic", "value", v, "stack", string(debug.Stack()))
+				log.ErrorContext(r.Context(), "panic", "request_id", requestid.From(r.Context()),
+					"value", v, "stack", string(debug.Stack()))
 				response.Error(w, r, http.StatusInternalServerError, "internal", "internal error")
 			}
 		}()

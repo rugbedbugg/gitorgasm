@@ -1,21 +1,18 @@
 'use client';
 
-import { parseAsInteger, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { parseAsInteger, useQueryStates } from 'nuqs';
 
 import { useSortParam } from '@/components/common';
 
+import { REPOSITORY_SORT_DEFAULT, REPOSITORY_SORTS, repositoryUrlParsers } from './repository-url';
 import type { RepositoryKind, Visibility } from './types';
 
-export const REPOSITORY_SORTS = ['name', 'pushed', 'stars'] as const;
-export const VISIBILITIES = ['all', 'public', 'private'] as const;
-export const KINDS = ['all', 'source', 'fork', 'archived'] as const;
-
 export function useRepositoryFilters() {
-  const sort = useSortParam(REPOSITORY_SORTS, { key: 'name', order: 'asc' });
+  const sort = useSortParam(REPOSITORY_SORTS, REPOSITORY_SORT_DEFAULT);
   const [filters, setFilters] = useQueryStates(
     {
-      visibility: parseAsStringLiteral(VISIBILITIES).withDefault('all'),
-      kind: parseAsStringLiteral(KINDS).withDefault('all'),
+      visibility: repositoryUrlParsers.visibility,
+      kind: repositoryUrlParsers.kind,
       page: parseAsInteger,
     },
     { history: 'replace' }

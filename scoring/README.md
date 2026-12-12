@@ -5,14 +5,13 @@ This Rust crate scores a complete snapshot of one organization's GitHub contribu
 ## Module structure
 
 - `model/` defines signals, totals, leaderboard rows, and nested scoring rules.
-- `engine/` keeps event aggregation separate from point calculation, team membership, and public leaderboard adapters.
-- `query/catalog/` separates snapshot selection and scoring from FIFO result-cache bookkeeping.
+- `engine/` keeps event aggregation separate from point calculation and team membership.
+- `query/` holds the options, period and filter types and the `score` entry point.
 - `bin/score_command/` owns request/error protocol types and stdin/stdout execution.
 - `bin/benchmark/` owns timing and its deterministic workload.
 - Binary entrypoints only delegate to their private command modules.
 - Each domain uses `mod.rs` for explicit exports. `lib.rs` exposes the crate API.
-- Tests group query behavior by catalog, filter, and period.
-- Public leaderboard functions pass borrowed signal iterators to the engine without temporary reference lists.
+- Tests group query behavior by filter and period.
 
 ## Default scoring
 
@@ -54,7 +53,9 @@ From `scoring/`, run `cargo run --bin score < request.json > scores.json`, or bu
 
 `organization` is a nonblank string (installation ID or account login); `signals` is the complete selected snapshot, not incremental point totals. Each signal requires integer `userId`, string `userLogin`, `type`, `repo`, and RFC 3339 `eventTimestamp`. Types are `commit`, `pr_open`, `pr_merge`, `pr_close_no_merge`, `issue_open`, `issue_close`, `review`, `review_comment`, `comment`, or standalone `spam` (the GitHub ingester never fabricates spam). Optional metadata contains `isBot`, `isSelfReview`, `isSelfMerge`, `isInMergedPR`, `hasLinkedIssue`, `hasLinkedPR` booleans, `state`, and integer `additions`/`deletions`; no message/body/content is needed.
 
-Definitions contain `teamSlug`, `teamName` and optional `repositoryNames`. Definition restrictions are authoritative: absent/null means unrestricted, `[]` means no repositories, and a populated list restricts by qualified name. Definitions without members produce zero-score rows. Memberships contain real integer `userId`, `teamSlug`, `teamName`, and optional `repositoryNames`. Without a definition, listed membership restrictions are combined; no listed restriction means unrestricted. Duplicate memberships do not inflate member counts.
+Definitions contain `teamSlug`, `teamName` and optional `repositoryNames`. Definition restrictions are authoritative: absent/null means unrestricted, `[]` means no repositories, and a populated list restricts by qualified name. Definitions without members produce zero-score rows. Memberships contain real integer `userId`, `teamSlug`, `teamName`, and optional `repositoryNames`. Without a definition, listed membership restrictions are combined; no listed restriction means unrestricted. Duplicate memberships do not inflate member counts. Unknown keys on signals, definitions and memberships are input errors (exit 2), so a misspelled `repositoryNames` cannot lift a restriction.
+
+The Go caller always sends `repositoryNames` on definitions. People sync publishes a team's repositories only after reading every page, so `[]` from Go means GitHub reported no accessible repositories for that team, and the team scores zero. Absent/null is kept for other callers and is never sent by Go.
 
 `query: {}` selects all events with the balanced default rules. It can contain:
 
@@ -76,14 +77,16 @@ Date/time parsing and calendar arithmetic use the maintained `time` crate. Signa
 Period boundaries retain the existing relaxed timestamp input forms: unpadded components, component whitespace, `UTC`, colonless offsets, and signed expanded years. Query serialization normalizes to UTC `Z` with 0/3/6/9 fractional digits. Explicit leap-second boundaries remain ordered after the preceding second and before the next minute; this does not enable leap-second signal ingestion.
 Out-of-range period dates or overflowing UTC conversions are invalid input, not scorer panics.
 
-## Query API, presets and cache
+## Query API
 
-`ScoringCatalog::replace_organization(name, signals, teams, memberships)` replaces one snapshot and invalidates only its cached results. `catalog.query(name, &ScoreQuery::default())` scores the default; custom periods use `Period::Custom { start, end }`, and relative periods use `Period::Preset { preset, as_of }`. `team_leaderboard(signals, rules, definitions, memberships)` provides the team-only adapter. `SignalFilter` selects users, repositories, types, bots and search. Catalog `save_preset`/`query_preset` retain options in process only, not persistent storage or the one-shot CLI.
+`score(&signals, &teams, &memberships, &ScoreQuery::default())` scores one organization's snapshot and returns the contributor, repository and team boards. Custom periods use `Period::Custom { start, end }`, and relative periods use `Period::Preset { preset, as_of }`. `SignalFilter` selects users, repositories, types, bots and search. The crate keeps no state between calls: the Go core caches results per scoring generation (ADR 0004), and each CLI request scores once.
 
 Rust callers use `PeriodInstant` for `start`, `end`, and `as_of`: `"2024-02-29T00:00:00Z".parse::<PeriodInstant>()?`, or `PeriodInstant::try_from(offset_datetime)?` for an ordinary `time::OffsetDateTime` (years outside ±262,142 are rejected). The small boundary type retains explicit leap-second metadata; date validity, UTC normalization, ISO weeks, and calendar arithmetic belong to `time`, not a separate calendar implementation.
 
-Each organization has a bounded FIFO result cache, default capacity 32 complete queries; use `ScoringCatalog::new(nonzero_capacity)` to customize. An exact query cache hit returns the prior result. Replacing a snapshot or `clear_cache(name)` invalidates it; `cache_stats(name)` exposes hits, successful misses, and entries. Cache lifetime is the catalog process. A one-shot CLI request owns a fresh catalog and never reuses previous request results.
-
 ## Deterministic scale check
 
-`cargo run --release --bin score-bench -- --limit-seconds 60` scores 100,000 generated events with the real catalog and exits nonzero if scoring time exceeds 60 seconds. It reports real contributor/repository/team counts and measured elapsed seconds; there is no precomputed answer. The generated input and event order are deterministic. The timer measures scoring, not generation or compilation. Integration tests: `cargo test --locked` from `scoring/`.
+`cargo run --release --bin score-bench -- --limit-seconds 60` scores 100,000 generated events through `score` and exits nonzero if scoring time exceeds 60 seconds. It reports real contributor/repository/team counts and measured elapsed seconds; there is no precomputed answer. The generated input and event order are deterministic. The timer measures scoring, not generation or compilation. Integration tests: `cargo test --locked` from `scoring/`.
+
+## Output fixtures
+
+`tests/fixtures/<name>.input.json` is piped to the `score` binary and its stdout must equal `<name>.expected.json` byte for byte, so renamed fields, a changed breakdown or a different float format fail the build. After an intended output change, run `UPDATE_FIXTURES=1 cargo test --locked --test fixtures` and review the diff. `tests/golden` holds older fixtures that no test reads; leave them as they are.

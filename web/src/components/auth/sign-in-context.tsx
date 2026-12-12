@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
 import { SignInDialog } from './sign-in-dialog';
 
@@ -13,13 +13,14 @@ const SignInContext = createContext<SignInApi | null>(null);
 export function SignInProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ open: boolean; returnTo?: string }>({ open: false });
 
-  const openSignIn = useCallback((returnTo?: string) => {
+  // React Compiler keeps this function and the context value stable between renders.
+  const openSignIn = (returnTo?: string) => {
     setState({
       open: true,
       returnTo: returnTo ?? window.location.pathname + window.location.search,
     });
-  }, []);
-  const api = useMemo(() => ({ openSignIn }), [openSignIn]);
+  };
+  const api = { openSignIn };
 
   return (
     <SignInContext.Provider value={api}>

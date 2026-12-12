@@ -36,7 +36,7 @@ func (c *Client) do(ctx context.Context, op, credential string, req *http.Reques
 	resp, err := c.http.Do(req)
 	if err != nil {
 		requestsTotal.WithLabelValues(op, "error").Inc()
-		return nil, &APIError{Operation: op, Kind: KindTransient, Message: err.Error()}
+		return nil, &APIError{Operation: op, Kind: KindTransient, Message: err.Error(), Err: err}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	requestsTotal.WithLabelValues(op, strconv.Itoa(resp.StatusCode/100)+"xx").Inc()
@@ -50,7 +50,7 @@ func (c *Client) do(ctx context.Context, op, credential string, req *http.Reques
 				return resp.Header, failure
 			}
 		}
-		return resp.Header, &APIError{Operation: op, Kind: KindTransient, Message: err.Error()}
+		return resp.Header, &APIError{Operation: op, Kind: KindTransient, Message: err.Error(), Err: err}
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		if credential == "oauth" {

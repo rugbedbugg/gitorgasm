@@ -2,7 +2,6 @@ package authn_test
 
 import (
 	"bytes"
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"errors"
@@ -203,7 +202,7 @@ func TestRefreshLockTimeoutPreservesWinningRotation(t *testing.T) {
 		}
 	}()
 	first := make(chan error, 1)
-	go func() { _, err := f.manager.Valid(context.Background(), f.userID, f.hash); first <- err }()
+	go func() { _, err := f.manager.Valid(t.Context(), f.userID, f.hash); first <- err }()
 	<-entered
 	_, err := f.manager.Valid(t.Context(), f.userID, f.hash)
 	assertTokenError(t, err, 503, "github_unavailable")

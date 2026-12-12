@@ -125,7 +125,7 @@ func TestWithSessionLockSnoozesWhileAnotherSessionHoldsLock(t *testing.T) {
 func TestWithSessionLockDiscardsConnectionWhenUnlockFails(t *testing.T) {
 	pool := testdb.New(t)
 	err := execution.WithSessionLock(t.Context(), pool, sessionLockKey, sessionLockID, func(conn *pgxpool.Conn) error {
-		_ = conn.Conn().Close(context.Background())
+		_ = conn.Conn().Close(t.Context())
 		return nil
 	})
 	if err == nil {

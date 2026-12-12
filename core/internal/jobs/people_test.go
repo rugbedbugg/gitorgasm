@@ -1,7 +1,6 @@
 package jobs_test
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -279,7 +278,7 @@ func TestPeoplePersonalAccountPublishesEmptyWithoutOrganizationReads(t *testing.
 	}
 	var succeeded bool
 	var teams, members, jobs int
-	if err := pool.QueryRow(context.Background(), `SELECT last_succeeded_at IS NOT NULL AND last_error_code IS NULL,
+	if err := pool.QueryRow(t.Context(), `SELECT last_succeeded_at IS NOT NULL AND last_error_code IS NULL,
 		(SELECT count(*) FROM teams WHERE installation_id=$1),
 		(SELECT count(*) FROM organization_members WHERE installation_id=$1),
 		(SELECT count(*) FROM river_job WHERE kind='score_organization')
@@ -302,7 +301,7 @@ func TestPeopleConcurrentRefreshDefersWithoutUpstreamReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() {
-		if _, err := conn.Exec(context.Background(), `SELECT pg_advisory_unlock(hashtextextended('gitorgasm:sync_people:' || $1::bigint::text,0))`, instID); err != nil {
+		if _, err := conn.Exec(t.Context(), `SELECT pg_advisory_unlock(hashtextextended('gitorgasm:sync_people:' || $1::bigint::text,0))`, instID); err != nil {
 			t.Error(err)
 		}
 	}()

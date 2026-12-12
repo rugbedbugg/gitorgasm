@@ -54,7 +54,7 @@ describe('Scores board', () => {
     await screen.findByRole('link', { name: 'alice' });
     expect(calls(spy, '/query')).toHaveLength(0);
     await userEvent.setup().click(screen.getByRole('button', { name: 'Code' }));
-    await waitFor(() => expect(calls(spy, '/query')).toHaveLength(1), { timeout: 2000 });
+    await waitFor(() => expect(calls(spy, '/query')).toHaveLength(1));
     expect(calls(spy, '/query')[0]![0]).toMatchObject({
       method: 'POST',
       params: { view: 'contributors', page: 1, per_page: 25 },
@@ -168,18 +168,16 @@ describe('Scores board', () => {
     );
     const spy = vi.spyOn(api, 'request');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Show last 12 months' }));
-    await waitFor(
-      () =>
-        expect(spy).toHaveBeenCalledWith(
-          expect.objectContaining({
-            method: 'POST',
-            data: {
-              period: expect.objectContaining({ kind: 'custom' }),
-              filter: expect.anything(),
-            },
-          })
-        ),
-      { timeout: 2000 }
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          data: {
+            period: expect.objectContaining({ kind: 'custom' }),
+            filter: expect.anything(),
+          },
+        })
+      )
     );
   });
 

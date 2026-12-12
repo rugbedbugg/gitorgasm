@@ -1,5 +1,7 @@
 import * as z from 'zod';
 
+import type { components } from '@/api/generated/schema';
+
 const timestamp = z.iso.datetime({ offset: true }).nullable();
 
 export const scoringStateSchema = z.object({
@@ -50,7 +52,7 @@ export const syncStatusSchema = z.object({
   finished_at: timestamp,
   succeeded_at: timestamp,
   // Optional: servers from before the sync gap omit it. Null means a sync may start now.
-  next_sync_at: timestamp.optional(),
+  next_sync_at: timestamp,
   repositories_seen: z.number().int().nonnegative(),
   error: z
     .enum([
@@ -72,7 +74,7 @@ export const syncStatusSchema = z.object({
   }),
   scoring: scoringStateSchema,
   processing: processingSchema.optional(),
-});
+}) satisfies z.ZodType<components['schemas']['InstallationSyncStatus']>;
 
 export const syncAcceptedSchema = z.object({
   job_id: z.number().int().positive(),

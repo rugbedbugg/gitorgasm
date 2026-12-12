@@ -63,3 +63,31 @@ func (l *tenantLimiter) acquire(ctx context.Context, deadline <-chan time.Time, 
 		return nil, ErrBusy
 	}
 }
+
+// tryAcquire takes one of key's slots only if one is free now.
+func (l *tenantLimiter) tryAcquire(key tenantKey) (func(), bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	entry := l.held[key]
+	if entry == nil {
+		entry = &tenantSlots{slots: make(chan struct{}, l.limit)}
+		l.held[key] = entry
+	}
+	select {
+	case entry.slots <- struct{}{}:
+	default:
+		if entry.refs == 0 {
+			delete(l.held, key)
+		}
+		return nil, false
+	}
+	entry.refs++
+	return func() {
+		<-entry.slots
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if entry.refs--; entry.refs == 0 {
+			delete(l.held, key)
+		}
+	}, true
+}

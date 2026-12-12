@@ -70,6 +70,7 @@ func TestAccessLiveRanksPersistAndHideOtherTenants(t *testing.T) {
 		wantPeople bool
 	}{{"read", false}, {"write", true}, {"admin", true}} {
 		t.Run(tc.name, func(t *testing.T) {
+			h := h.with(t)
 			f.mu.Lock()
 			f.members = tc.name
 			f.mu.Unlock()
@@ -127,6 +128,7 @@ func TestAccessOutageNeverReturnsCachedSuccessOrPrivateErrors(t *testing.T) {
 		upstream, want int
 	}{{"rate limit", 429, 503}, {"server", 500, 502}, {"permission", 403, 502}} {
 		t.Run(tc.name, func(t *testing.T) {
+			h := h.with(t)
 			f.mu.Lock()
 			f.status = tc.upstream
 			f.mu.Unlock()
