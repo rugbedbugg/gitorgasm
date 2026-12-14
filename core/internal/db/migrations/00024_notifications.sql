@@ -1,7 +1,8 @@
 -- +goose Up
 -- In-app notifications, Web Push subscriptions, per-user preferences, and the
 -- product announcements and release notes that fan out to every user. Fan-out
--- runs on the BYPASSRLS system role; the api role reaches only its own rows.
+-- runs on the BYPASSRLS system role; the api role reaches only its own rows. The policies name the
+-- worker too, like every user_scope policy, but the worker has no grant on these tables.
 CREATE TABLE notification_preferences (
     user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     installation_id BIGINT REFERENCES installations(github_id) ON DELETE CASCADE,
@@ -62,15 +63,15 @@ CREATE TABLE announcements (
 CREATE INDEX announcements_published_idx ON announcements (published_at DESC);
 
 ALTER TABLE notification_preferences ENABLE ROW LEVEL SECURITY;
-CREATE POLICY user_scope ON notification_preferences TO gitorgasm_api
+CREATE POLICY user_scope ON notification_preferences TO gitorgasm_api, gitorgasm_worker
     USING (user_id = (SELECT NULLIF(current_setting('app.user_id', true), '')::bigint))
     WITH CHECK (user_id = (SELECT NULLIF(current_setting('app.user_id', true), '')::bigint));
 ALTER TABLE push_subscriptions ENABLE ROW LEVEL SECURITY;
-CREATE POLICY user_scope ON push_subscriptions TO gitorgasm_api
+CREATE POLICY user_scope ON push_subscriptions TO gitorgasm_api, gitorgasm_worker
     USING (user_id = (SELECT NULLIF(current_setting('app.user_id', true), '')::bigint))
     WITH CHECK (user_id = (SELECT NULLIF(current_setting('app.user_id', true), '')::bigint));
 ALTER TABLE notifications ENABLE ROW LEVEL SECURITY;
-CREATE POLICY user_scope ON notifications TO gitorgasm_api
+CREATE POLICY user_scope ON notifications TO gitorgasm_api, gitorgasm_worker
     USING (user_id = (SELECT NULLIF(current_setting('app.user_id', true), '')::bigint))
     WITH CHECK (user_id = (SELECT NULLIF(current_setting('app.user_id', true), '')::bigint));
 -- No policy: only the BYPASSRLS system role reaches announcements, like webhook_deliveries.

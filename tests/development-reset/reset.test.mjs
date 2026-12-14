@@ -11,17 +11,18 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const image = 'index.docker.io/library/postgres:18.7-alpine@sha256:4239b4eefbca93fc6c8acc998198c6fdccfdf74d1c05f4aebf882998bdc01411';
 const confirmation = 'RESET gitorgasm DEVELOPMENT DATA on reset-smoke';
 const dataTables = [
-  'accounts', 'administration_operations', 'administration_targets', 'audit_events',
+  'accounts', 'administration_operations', 'administration_targets', 'announcements', 'audit_events',
   'contribution_commit_details', 'contribution_daily_rollups', 'contribution_dirty_sources',
   'contribution_events', 'contribution_run_repositories', 'contribution_runs',
-  'installation_graphql_budgets', 'installation_request_budgets', 'installations', 'organization_invitations', 'organization_members',
-  'people_sync_pages', 'people_sync_runs', 'people_sync_state', 'public_reports',
+  'installation_graphql_budgets', 'installation_request_budgets', 'installations',
+  'notification_preferences', 'notifications', 'organization_invitations', 'organization_members',
+  'people_sync_pages', 'people_sync_runs', 'people_sync_state', 'public_reports', 'push_subscriptions',
   'repositories', 'repository_ingest_state', 'river_job', 'river_leader',
   'river_notification', 'river_queue', 'score_snapshots', 'scoring_presets', 'scoring_state',
   'sessions', 'staged_contributions', 'sync_state', 'team_memberships', 'team_repositories', 'teams',
   'user_installations', 'users', 'webhook_deliveries',
 ];
-const dataSequences = ['audit_events_id_seq', 'contribution_runs_id_seq', 'people_sync_runs_id_seq', 'river_job_id_seq', 'river_notification_id_seq', 'users_id_seq'];
+const dataSequences = ['announcements_id_seq', 'audit_events_id_seq', 'contribution_runs_id_seq', 'notifications_id_seq', 'people_sync_runs_id_seq', 'river_job_id_seq', 'river_notification_id_seq', 'users_id_seq'];
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, timeout: 300_000, killSignal: 'SIGKILL', ...options });
@@ -119,6 +120,13 @@ test('development reset: real PostgreSQL 18 atomicity and destructive safety', {
       INSERT INTO public_reports (login_key, login, status) VALUES ('reset-org', 'reset-org', 'queued');
       INSERT INTO webhook_deliveries (delivery_id, event, payload) VALUES ('fixture-delivery', 'push', decode('ab','hex'));
       INSERT INTO audit_events (actor_user_id, action) VALUES (1, 'reset.fixture');
+      INSERT INTO notifications (user_id, installation_id, category, title, body, url, dedupe_key)
+        VALUES (1, 301, 'org_scores_ready', 'fixture', 'fixture', '/organizations/reset-org', 'fixture');
+      INSERT INTO notification_preferences (user_id, installation_id, category) VALUES (1, 301, 'org_scores_ready');
+      INSERT INTO push_subscriptions (endpoint, user_id, p256dh, auth)
+        VALUES ('https://fcm.googleapis.com/fcm/send/fixture', 1, 'fixture', 'fixture');
+      INSERT INTO announcements (kind, key, title, body, url, published_at)
+        VALUES ('release_note', 'fixture', 'fixture', 'fixture', '/', now());
       INSERT INTO contribution_runs (installation_id, window_end) VALUES (301, now());
       INSERT INTO contribution_run_repositories (run_id, repository_id, commits_since, activity_since, phase)
         VALUES (1, 401, now(), now(), 'commits');

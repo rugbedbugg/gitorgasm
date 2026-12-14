@@ -64,14 +64,15 @@ SET LOCAL lock_timeout = '5s';
 SET LOCAL statement_timeout = '30s';
 DO $reset$
 DECLARE
-  -- App migrations 1..23; River v0.51.1 main migrations 1..8.
+  -- App migrations 1..24; River v0.51.1 main migrations 1..8.
   -- River migration 7 dropped river_client / river_client_queue.
   data_tables constant text[] := ARRAY[
-    'accounts', 'administration_operations', 'administration_targets', 'audit_events',
+    'accounts', 'administration_operations', 'administration_targets', 'announcements', 'audit_events',
     'contribution_commit_details', 'contribution_daily_rollups', 'contribution_dirty_sources',
     'contribution_events', 'contribution_run_repositories', 'contribution_runs',
-    'installation_graphql_budgets', 'installation_request_budgets', 'installations', 'organization_invitations', 'organization_members',
-    'people_sync_pages', 'people_sync_runs', 'people_sync_state', 'public_reports',
+    'installation_graphql_budgets', 'installation_request_budgets', 'installations',
+    'notification_preferences', 'notifications', 'organization_invitations', 'organization_members',
+    'people_sync_pages', 'people_sync_runs', 'people_sync_state', 'public_reports', 'push_subscriptions',
     'repositories', 'repository_ingest_state',
     'river_job', 'river_leader', 'river_notification', 'river_queue',
     'score_snapshots', 'scoring_presets', 'scoring_state', 'sessions',
@@ -80,8 +81,9 @@ DECLARE
   ];
   metadata_tables constant text[] := ARRAY['goose_db_version', 'river_migration'];
   sequence_names constant text[] := ARRAY[
-    'audit_events_id_seq', 'contribution_runs_id_seq', 'goose_db_version_id_seq',
-    'people_sync_runs_id_seq', 'river_job_id_seq', 'river_notification_id_seq', 'users_id_seq'
+    'announcements_id_seq', 'audit_events_id_seq', 'contribution_runs_id_seq', 'goose_db_version_id_seq',
+    'notifications_id_seq', 'people_sync_runs_id_seq', 'river_job_id_seq', 'river_notification_id_seq',
+    'users_id_seq'
   ];
   helper_hashes constant jsonb := '{"app_installation_allowed":"6563c541c691229f00bed132c3827a87","app_tenant_allowed":"f6f4560e5c6d6eefd90292b6aeaa2168","app_account_allowed":"53ef7106bbc36b1fa87351e6da627111","app_administration_has_capacity":"77bbe98c38e2c15fb9e8b5158c3a1a16","app_public_installation_allowed":"23da935e06dc116c5f08cae4b247b8d3","app_release_transferred_repositories":"6b1bd993fee4d748cb931adffaf4664c","app_installation_actors":"8872af6e8afaf778595d95422c22263b"}';
   trigger_hashes constant jsonb := '{
@@ -202,6 +204,9 @@ DECLARE
   },
   {
     "tables": [
+      "notification_preferences",
+      "notifications",
+      "push_subscriptions",
       "sessions",
       "user_installations"
     ],
@@ -442,7 +447,7 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Reset refused: missing, modified, or unexpected tenant isolation policy';
   END IF;
-  IF (SELECT array_agg(version_id ORDER BY id) FROM public.goose_db_version) IS DISTINCT FROM ARRAY[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]::bigint[]
+  IF (SELECT array_agg(version_id ORDER BY id) FROM public.goose_db_version) IS DISTINCT FROM ARRAY[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]::bigint[]
      OR EXISTS (SELECT FROM public.goose_db_version WHERE NOT is_applied)
      OR (SELECT array_agg(version ORDER BY version) FROM public.river_migration WHERE line = 'main') IS DISTINCT FROM ARRAY[1,2,3,4,5,6,7,8]::bigint[]
      OR EXISTS (SELECT FROM public.river_migration WHERE line <> 'main') THEN
