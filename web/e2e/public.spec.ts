@@ -15,6 +15,13 @@ test('a report organization shows partial data in public mode', async ({ page })
   }
 });
 
+test('the public overview names its 30-day window', async ({ page }) => {
+  await page.goto('/organizations/globex');
+
+  await expect(page.getByText('Public GitHub activity from the last 30 days.')).toBeVisible();
+  await expect(page.getByText(/^Nov \d+ – Dec \d+, 2026$/)).toBeVisible();
+});
+
 test('public scores sort and paginate on the server', async ({ page }) => {
   await page.goto('/organizations/globex/scores');
   // Clicking before hydration would be lost; wait for the app to settle.

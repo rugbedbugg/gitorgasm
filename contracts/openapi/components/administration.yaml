@@ -317,11 +317,13 @@ schemas:
         items:
           type: object
           additionalProperties: false
-          required: [id, occurred_at, actor_user_id, action, target, metadata, request_id]
+          required: [id, occurred_at, actor_user_id, actor_login, actor_github_id, action, target, metadata, request_id]
           properties:
             id: { type: integer, format: int64 }
             occurred_at: { type: string, format: date-time }
             actor_user_id: { type: integer, format: int64, nullable: true }
+            actor_login: { type: string, nullable: true }
+            actor_github_id: { type: integer, format: int64, nullable: true }
             action: { type: string }
             target: { type: string, nullable: true }
             metadata: { type: object, additionalProperties: true }

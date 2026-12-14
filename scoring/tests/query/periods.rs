@@ -262,3 +262,39 @@ fn rolling_periods_count_an_explicit_leap_second_when_subtracting_days() {
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].user_login, "start");
 }
+
+#[test]
+fn long_rolling_presets_start_exactly_n_days_of_24_hours_before_as_of() {
+    for (preset, before, start) in [
+        (
+            PeriodPreset::Last90Days,
+            "2026-09-05T15:29:59.999999999Z",
+            "2026-09-05T15:30:00Z",
+        ),
+        (
+            PeriodPreset::Last365Days,
+            "2025-12-04T15:29:59.999999999Z",
+            "2025-12-04T15:30:00Z",
+        ),
+    ] {
+        let signals = vec![
+            signal(1, "before", "repo", SignalType::Commit, before),
+            signal(2, "start", "repo", SignalType::Commit, start),
+            signal(3, "end", "repo", SignalType::Commit, "2026-12-04T15:30:00Z"),
+        ];
+        let query = ScoreQuery {
+            period: Period::Preset {
+                preset,
+                as_of: instant("2026-12-04T15:30:00Z"),
+            },
+            ..ScoreQuery::default()
+        };
+        let names: Vec<_> = score(&signals, &[], &[], &query)
+            .unwrap()
+            .contributors
+            .into_iter()
+            .map(|r| r.user_login)
+            .collect();
+        assert_eq!(names, ["start"], "{preset:?}");
+    }
+}

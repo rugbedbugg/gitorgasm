@@ -47,6 +47,26 @@ describe('PublicScoresView', () => {
   });
 });
 
+describe('PublicScoresView with nothing scored', () => {
+  it('offers no search over an empty board', async () => {
+    mockPublicApi({
+      '': reportOrganization,
+      '/scores': {
+        ...scores,
+        data: [],
+        page: pageOf([]).page,
+        totals: { contributors: 0, repositories: 0 },
+      },
+    });
+    renderPublic(<PublicScoresView login="globex" />);
+
+    expect(
+      await screen.findByRole('heading', { name: 'No scored activity in the last 30 days' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Find in table' })).not.toBeInTheDocument();
+  });
+});
+
 describe('PublicRepositoriesView', () => {
   const repository = {
     github_id: 1,
@@ -64,7 +84,9 @@ describe('PublicRepositoriesView', () => {
     mockPublicApi({ '': reportOrganization, '/repositories': pageOf([repository]) });
     renderPublic(<PublicRepositoriesView login="globex" />);
 
-    expect(await screen.findByText('globex/anvil')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('link', { name: 'Open globex/anvil on GitHub' })
+    ).toHaveTextContent('anvil');
     expect(screen.getByRole('columnheader', { name: /Last push/ })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: /Synced/ })).not.toBeInTheDocument();
   });

@@ -51,6 +51,67 @@ describe('PublicOverviewView', () => {
     expect(screen.queryByRole('button', { name: 'Refresh report' })).not.toBeInTheDocument();
   });
 
+  it('names the 30-day window and says when nobody contributed publicly', async () => {
+    mockPublicApi({
+      '': reportOrganization,
+      '/overview': { ...overview, top_contributors: [] },
+    });
+    renderPublic(<PublicOverviewView login="globex" />);
+
+    expect(await screen.findByText('No public activity in the last 30 days.')).toBeInTheDocument();
+    expect(screen.getByText('Public GitHub activity from the last 30 days.')).toBeInTheDocument();
+  });
+
+  it('reads as not found when GitHub has no organization by that name', async () => {
+    mockPublicApi({
+      '': {
+        ...noReport,
+        source: 'report',
+        report: {
+          status: 'failed',
+          error_code: 'organization_not_found',
+          requested_at: '2026-12-04T00:00:00Z',
+          finished_at: '2026-12-04T00:01:00Z',
+          data_as_of: null,
+        },
+      },
+      '/overview': missing,
+    });
+    renderPublic(<PublicOverviewView login="initech" />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'No GitHub organization named initech'
+    );
+    expect(screen.getByRole('link', { name: 'Go to dashboard' })).toHaveAttribute(
+      'href',
+      '/organizations'
+    );
+    expect(screen.queryByRole('link', { name: /View on GitHub/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refresh report' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the last good report when a refresh finds no organization', async () => {
+    mockPublicApi({
+      '': {
+        ...reportOrganization,
+        report: {
+          status: 'failed',
+          error_code: 'organization_not_found',
+          requested_at: '2026-12-04T00:00:00Z',
+          finished_at: '2026-12-04T00:01:00Z',
+          data_as_of: null,
+        },
+      },
+      '/overview': overview,
+    });
+    renderPublic(<PublicOverviewView login="globex" />);
+
+    expect(
+      await screen.findByText('Public GitHub activity from the last 30 days.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/No GitHub organization named/)).not.toBeInTheDocument();
+  });
+
   it('offers a report when the organization has none and requests it', async () => {
     const spy = mockPublicApi({
       '': noReport,

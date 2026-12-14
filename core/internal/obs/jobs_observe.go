@@ -25,7 +25,7 @@ var knownJobKinds = []string{
 	(queue.SyncPeople{}).Kind(), (queue.ScoreOrganization{}).Kind(),
 	(queue.CollectPublicReport{}).Kind(), (queue.AdministerOrganization{}).Kind(),
 	(queue.Reconcile{}).Kind(), (queue.PurgeSessions{}).Kind(),
-	(queue.PurgeWebhookDeliveries{}).Kind(),
+	(queue.PurgeWebhookDeliveries{}).Kind(), (queue.PurgePublicReports{}).Kind(),
 }
 
 var knownJobQueues = []string{river.QueueDefault, queue.GitHub, queue.RepositoryIngestion, queue.Scoring, queue.Administration, queue.Public}

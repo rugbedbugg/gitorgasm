@@ -162,6 +162,9 @@ describe('Scores board', () => {
     serve({ ...daily, data: [], totals: { contributors: 0, repositories: 0, teams: 0 } });
     renderScores();
     expect(await screen.findByText(/^No activity between /)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'No contributor activity for these filters' })
+    ).toBeInTheDocument();
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))

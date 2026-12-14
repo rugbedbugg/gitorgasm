@@ -38,7 +38,7 @@ func LoadExecution(ctx context.Context, q store.DBTX, id string) (Execution, err
 		InstallationID: binding.InstallationID, AccountID: binding.AccountID, ActorUserID: binding.ActorUserID,
 		SessionHash: binding.SessionHash, Organization: binding.Login,
 	}
-	execution.Operation, err = readOperation(ctx, q, id)
+	execution.Operation, err = readOperation(ctx, q, id, binding.ActorUserID, binding.InstallationID)
 	return execution, err
 }
 

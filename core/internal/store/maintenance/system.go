@@ -22,6 +22,10 @@ func (s *System) PurgeWebhookDeliveries(ctx context.Context, processedBefore, un
 	return purgeWebhookDeliveries(ctx, s.pool, processedBefore, unprocessedBefore)
 }
 
+func (s *System) PurgeStalePublicReports(ctx context.Context, before time.Time) (int64, error) {
+	return purgeStalePublicReports(ctx, s.pool, before)
+}
+
 func (s *System) JobMetrics(ctx context.Context, kinds, queues []string) (JobMetricsSnapshot, error) {
 	return jobMetrics(ctx, s.pool, kinds, queues)
 }

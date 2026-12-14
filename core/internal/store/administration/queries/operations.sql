@@ -54,4 +54,6 @@ SELECT o.id, o.kind, o.status, o.team_slug, o.role,
 FROM administration_operations o
 JOIN administration_targets t ON t.operation_id = o.id
 WHERE o.id = sqlc.arg(id)
+	AND o.actor_user_id = sqlc.arg(actor_user_id)::bigint
+	AND o.installation_id = sqlc.arg(installation_id)::bigint
 ORDER BY t.position;

@@ -19,12 +19,15 @@ interface Props {
 export function NoPeriodActivity({ period, lastActivityAt, dataAsOf }: Props) {
   const [, setPeriod] = usePeriod();
   const target = smallestPeriodContaining(lastActivityAt, dataAsOf);
-  const days = periodOption(period).days ?? 0;
+  const option = periodOption(period);
+  const lastDay = formatUtcDay(lastActivityAt.slice(0, 10));
 
   return (
     <div className="flex flex-col items-start gap-3">
       <p className="text-muted-foreground">
-        {NO_ACTIVITY_IN_PERIOD(days, formatUtcDay(lastActivityAt.slice(0, 10)))}
+        {option.days
+          ? NO_ACTIVITY_IN_PERIOD(option.days, lastDay)
+          : `No activity in ${option.label.toLowerCase()}. The last recorded activity was on ${lastDay}.`}
       </p>
       <Button variant="outline" size="sm" onClick={() => void setPeriod(target)}>
         Show {periodOption(target).label}

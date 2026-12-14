@@ -60,6 +60,7 @@ func NewWorkerClient(pool *pgxpool.Pool, gh *github.Client, opts WorkerOptions) 
 	river.AddWorker(workers, &maintenance.ReconcileWorker{Pool: pool, Maintenance: opts.Maintenance})
 	river.AddWorker(workers, &maintenance.PurgeSessionsWorker{Maintenance: opts.Maintenance, Now: time.Now, Log: opts.Logger})
 	river.AddWorker(workers, &maintenance.PurgeWebhookDeliveriesWorker{Maintenance: opts.Maintenance, Now: time.Now, Log: opts.Logger})
+	river.AddWorker(workers, &maintenance.PurgePublicReportsWorker{Maintenance: opts.Maintenance, Now: time.Now, Log: opts.Logger})
 	var riverLog *slog.Logger
 	if opts.Logger != nil {
 		riverLog = slog.New(obs.QuietRiverHandler(opts.Logger.Handler()))
@@ -86,6 +87,9 @@ func NewWorkerClient(pool *pgxpool.Pool, gh *github.Client, opts WorkerOptions) 
 				&river.PeriodicJobOpts{RunOnStart: true}),
 			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
 				func() (river.JobArgs, *river.InsertOpts) { return queue.PurgeWebhookDeliveries{}, nil },
+				&river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
+				func() (river.JobArgs, *river.InsertOpts) { return queue.PurgePublicReports{}, nil },
 				&river.PeriodicJobOpts{RunOnStart: true}),
 		},
 	})

@@ -75,7 +75,7 @@ func InsertOperation(ctx context.Context, tx pgx.Tx, in NewOperation) (Operation
 			}
 		}
 	}
-	op, err := readOperation(ctx, tx, id)
+	op, err := readOperation(ctx, tx, id, in.ActorUserID, in.InstallationID)
 	return op, created, err
 }
 

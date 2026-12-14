@@ -53,6 +53,11 @@ func TestPurgeKeepsRowsInsideRetention(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for login, age := range map[string]time.Duration{"stale-org": 31 * day, "recent-org": 29 * day} {
+		if _, err := pool.Exec(ctx, `INSERT INTO public_reports (login_key, login, status, requested_at) VALUES ($1, $1, 'ready', $2)`, login, now.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
 
 	log := slog.New(slog.DiscardHandler)
 	clock := func() time.Time { return now }
@@ -60,6 +65,9 @@ func TestPurgeKeepsRowsInsideRetention(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := (&maintenance.PurgeWebhookDeliveriesWorker{Maintenance: system, Now: clock, Log: log}).Work(ctx, &river.Job[queue.PurgeWebhookDeliveries]{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := (&maintenance.PurgePublicReportsWorker{Maintenance: system, Now: clock, Log: log}).Work(ctx, &river.Job[queue.PurgePublicReports]{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -80,6 +88,9 @@ func TestPurgeKeepsRowsInsideRetention(t *testing.T) {
 	}
 	if got := ids(`SELECT delivery_id FROM webhook_deliveries ORDER BY 1`); got != "processed-recent,unprocessed-recent" {
 		t.Fatalf("deliveries = %q, want processed-recent,unprocessed-recent", got)
+	}
+	if got := ids(`SELECT login_key FROM public_reports ORDER BY 1`); got != "recent-org" {
+		t.Fatalf("public reports = %q, want recent-org", got)
 	}
 }
 

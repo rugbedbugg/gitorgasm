@@ -42,3 +42,10 @@ func purgeWebhookDeliveries(ctx context.Context, q store.DBTX, processedBefore, 
 			ProcessedBefore: processedBefore, UnprocessedBefore: unprocessedBefore, Batch: purgeBatch})
 	})
 }
+
+// purgeStalePublicReports deletes public reports requested before the cutoff and returns the row count.
+func purgeStalePublicReports(ctx context.Context, q store.DBTX, before time.Time) (int64, error) {
+	return purge(ctx, func(ctx context.Context) (int64, error) {
+		return queries.PurgeStalePublicReports(ctx, q, maintenancedb.PurgeStalePublicReportsParams{Before: before, Batch: purgeBatch})
+	})
+}

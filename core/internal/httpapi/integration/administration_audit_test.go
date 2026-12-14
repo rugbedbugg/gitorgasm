@@ -9,13 +9,15 @@ import (
 )
 
 type administrationAuditEntry struct {
-	ID          int64           `json:"id"`
-	OccurredAt  time.Time       `json:"occurred_at"`
-	ActorUserID *int64          `json:"actor_user_id"`
-	Action      string          `json:"action"`
-	Target      *string         `json:"target"`
-	Metadata    json.RawMessage `json:"metadata"`
-	RequestID   *string         `json:"request_id"`
+	ID            int64           `json:"id"`
+	OccurredAt    time.Time       `json:"occurred_at"`
+	ActorUserID   *int64          `json:"actor_user_id"`
+	ActorLogin    *string         `json:"actor_login"`
+	ActorGitHubID *int64          `json:"actor_github_id"`
+	Action        string          `json:"action"`
+	Target        *string         `json:"target"`
+	Metadata      json.RawMessage `json:"metadata"`
+	RequestID     *string         `json:"request_id"`
 }
 
 type administrationAuditPage struct {
@@ -39,7 +41,8 @@ func TestAdministrationAuditIsTenantScopedOrderedAndPaged(t *testing.T) {
 	h.exec(`INSERT INTO audit_events (installation_id, action, metadata) VALUES (20, 'organization.administration_requested', '{"tenant":"other"}'), (NULL, 'organization.administration_requested', '{"tenant":"historical_unscoped"}')`)
 	firstRec := h.do("GET", path+"?per_page=50", alice, nil, nil)
 	first := decode[administrationAuditPage](t, firstRec)
-	if firstRec.Code != http.StatusOK || len(first.Data) != 50 || first.Page != (pageInfo{Page: 1, PerPage: 50, TotalItems: 105, TotalPages: 3}) || first.Data[0].ActorUserID == nil || *first.Data[0].ActorUserID != h.userID(3) {
+	if firstRec.Code != http.StatusOK || len(first.Data) != 50 || first.Page != (pageInfo{Page: 1, PerPage: 50, TotalItems: 105, TotalPages: 3}) || first.Data[0].ActorUserID == nil || *first.Data[0].ActorUserID != h.userID(3) ||
+		first.Data[0].ActorLogin == nil || *first.Data[0].ActorLogin != "carol" {
 		t.Fatalf("owner tenant audit = %d %s", firstRec.Code, firstRec.Body)
 	}
 	second := decode[administrationAuditPage](t, h.do("GET", path+"?per_page=50&page=2", alice, nil, nil))
@@ -113,5 +116,38 @@ func TestAdministrationOwnersCanReadDirectoriesWithoutMembersWrite(t *testing.T)
 	rec := h.do("POST", administrationOperations, alice, []byte(`{"kind":"invite","mode":"execute","targets":[{"kind":"login","login":"new-user"}]}`), adminHeaders("00000000-0000-4000-8000-000000000001"))
 	if rec.Code != http.StatusForbidden || decode[adminError](t, rec).Error.Code != "members_permission_required" || administrationWriteCount(gh) != 0 {
 		t.Fatalf("write without Members write = %d %s", rec.Code, rec.Body)
+	}
+}
+
+func TestAdministrationAuditNamesOnlyActorsGrantedOnTheOrganization(t *testing.T) {
+	h, gh := newAdminHarness(t)
+	alice := h.seedActor(1, "alice", "token-alice")
+	h.seedActor(2, "bob", "token-bob")
+	h.seedActor(3, "carol", "token-carol")
+	gh.set(func(f *adminGitHub) { f.roles["token-alice"] = "admin" })
+	// carol keeps her account but loses the acme grant, so her past actions stay anonymous.
+	h.exec(`DELETE FROM user_installations WHERE user_id = $1 AND installation_id = 10`, h.userID(3))
+	h.exec(`INSERT INTO audit_events (installation_id, actor_user_id, action, target, metadata)
+		VALUES (10, $1, 'installation.sync_requested', 'installation:10', '{}'),
+		       (10, $2, 'installation.sync_requested', 'installation:10', '{}'),
+		       (10, $3, 'installation.sync_requested', 'installation:10', '{}')`, h.userID(1), h.userID(2), h.userID(3))
+
+	rec := h.do("GET", "/v1/organizations/acme/administration/audit?per_page=10", alice, nil, nil)
+	page := decode[administrationAuditPage](t, rec)
+	if rec.Code != http.StatusOK || len(page.Data) != 3 {
+		t.Fatalf("audit = %d %s", rec.Code, rec.Body)
+	}
+	got := map[int64]administrationAuditEntry{}
+	for _, entry := range page.Data {
+		got[*entry.ActorUserID] = entry
+	}
+	for githubID, login := range map[int64]string{1: "alice", 2: "bob"} {
+		entry := got[h.userID(githubID)]
+		if entry.ActorLogin == nil || *entry.ActorLogin != login || entry.ActorGitHubID == nil || *entry.ActorGitHubID != githubID {
+			t.Fatalf("granted actor %s = %+v", login, entry)
+		}
+	}
+	if carol := got[h.userID(3)]; carol.ActorLogin != nil || carol.ActorGitHubID != nil {
+		t.Fatalf("actor without a grant was named: %+v", carol)
 	}
 }

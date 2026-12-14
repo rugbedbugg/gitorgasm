@@ -29,7 +29,7 @@ schemas:
           kind: { type: string, enum: [all, custom, preset] }
           start: { type: string, format: date-time }
           end: { type: string, format: date-time }
-          preset: { type: string, enum: [today, this_week, this_month, last7_days, last30_days] }
+          preset: { type: string, enum: [today, this_week, this_month, last7_days, last30_days, last90_days, last365_days] }
           as_of: { type: string, format: date-time }
       filter:
         type: object

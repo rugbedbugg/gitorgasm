@@ -33,25 +33,40 @@ RETURNING generation;
 -- name: UpsertScoringPreset :one
 INSERT INTO scoring_presets (installation_id, name, query)
 SELECT sqlc.arg(installation_id)::bigint, sqlc.arg(name)::text, sqlc.arg(query)::jsonb
-WHERE (SELECT count(*) FROM scoring_presets WHERE installation_id = sqlc.arg(installation_id)) < sqlc.arg(max_presets)::bigint
-	OR EXISTS (SELECT 1 FROM scoring_presets WHERE installation_id = sqlc.arg(installation_id) AND name = sqlc.arg(name))
+WHERE ((SELECT count(*) FROM scoring_presets WHERE installation_id = sqlc.arg(installation_id)) < sqlc.arg(max_presets)::bigint
+	OR EXISTS (SELECT 1 FROM scoring_presets WHERE installation_id = sqlc.arg(installation_id) AND name = sqlc.arg(name)))
+	-- A missing row means the preset limit, or a grant revoked after lockPresets; the caller tells them apart.
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = sqlc.arg(installation_id)::bigint AND ui.user_id = sqlc.arg(user_id))
 ON CONFLICT (installation_id, name) DO UPDATE SET query = EXCLUDED.query, updated_at = now()
 RETURNING name, query, is_active;
 
 -- name: GetScoringPreset :one
-SELECT name, query, is_active FROM scoring_presets WHERE installation_id = sqlc.arg(installation_id) AND name = sqlc.arg(name);
+SELECT name, query, is_active FROM scoring_presets WHERE scoring_presets.installation_id = sqlc.arg(installation_id) AND scoring_presets.name = sqlc.arg(name)
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = sqlc.arg(user_id));
 
 -- name: GetScoringPresetActive :one
-SELECT is_active FROM scoring_presets WHERE installation_id = sqlc.arg(installation_id) AND name = sqlc.arg(name);
+SELECT is_active FROM scoring_presets WHERE scoring_presets.installation_id = sqlc.arg(installation_id) AND scoring_presets.name = sqlc.arg(name)
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = sqlc.arg(user_id));
 
 -- name: DeleteScoringPreset :exec
-DELETE FROM scoring_presets WHERE installation_id = sqlc.arg(installation_id) AND name = sqlc.arg(name);
+DELETE FROM scoring_presets WHERE scoring_presets.installation_id = sqlc.arg(installation_id) AND scoring_presets.name = sqlc.arg(name)
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = sqlc.arg(user_id));
 
 -- name: DeactivateScoringPresets :exec
-UPDATE scoring_presets SET is_active = false, updated_at = now() WHERE installation_id = sqlc.arg(installation_id) AND is_active;
+UPDATE scoring_presets SET is_active = false, updated_at = now()
+WHERE scoring_presets.installation_id = sqlc.arg(installation_id) AND scoring_presets.is_active
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = sqlc.arg(user_id));
 
 -- name: ActivateScoringPreset :exec
-UPDATE scoring_presets SET is_active = true, updated_at = now() WHERE installation_id = sqlc.arg(installation_id) AND name = sqlc.arg(name);
+UPDATE scoring_presets SET is_active = true, updated_at = now()
+WHERE scoring_presets.installation_id = sqlc.arg(installation_id) AND scoring_presets.name = sqlc.arg(name)
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = sqlc.arg(user_id));
 
 -- name: GetScoringState :one
 SELECT COALESCE(state.generation, 0)::bigint AS generation, COALESCE(state.scored_generation, 0)::bigint AS scored_generation,

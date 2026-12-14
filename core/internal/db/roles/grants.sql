@@ -54,6 +54,7 @@ GRANT SELECT, INSERT, UPDATE ON public.installation_request_budgets, public.inst
     TO gitorgasm_system;
 GRANT INSERT ON public.audit_events TO gitorgasm_system;
 GRANT USAGE ON SEQUENCE public.users_id_seq, public.audit_events_id_seq TO gitorgasm_system;
+GRANT SELECT, DELETE ON public.public_reports TO gitorgasm_system;
 
 -- River's queue is deliberately outside tenant RLS; runtime roles may not migrate it.
 GRANT SELECT, INSERT, UPDATE ON public.river_job TO gitorgasm_api, gitorgasm_system;

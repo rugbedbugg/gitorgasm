@@ -86,7 +86,7 @@ func TestAdministrationCapabilitiesUseLiveOwnerAndSessionToken(t *testing.T) {
 	// Tenant isolation comes before any GitHub request.
 	before, _, _, _ := gh.snapshot()
 	for _, tc := range []struct{ session, org string }{{alice, "globex"}, {outsider, "acme"}, {alice, "unknown"}} {
-		for _, path := range []string{"", "/teams", "/members", "/users?q=octo", "/operations"} {
+		for _, path := range []string{"", "/teams", "/members", "/users?q=octo", "/operations", "/invitations"} {
 			version := "v1"
 			if path == "/operations" {
 				version = "v2"

@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/store"
+	"github.com/upayanmazumder/gitorgasm/core/internal/store/administration/administrationdb"
 )
 
 // GetOperation reads one actor-scoped receipt with the interrupted projection.
@@ -51,8 +52,10 @@ func GetOperation(ctx context.Context, q store.DBTX, actorUserID, installationID
 
 // readOperation reads the durable receipt without the interrupted projection, in one
 // statement for the same snapshot reason as GetOperation.
-func readOperation(ctx context.Context, q store.DBTX, id string) (Operation, error) {
-	rows, err := queries.ReadRawOperation(ctx, q, id)
+func readOperation(ctx context.Context, q store.DBTX, id string, actorUserID, installationID int64) (Operation, error) {
+	rows, err := queries.ReadRawOperation(ctx, q, administrationdb.ReadRawOperationParams{
+		ID: id, ActorUserID: actorUserID, InstallationID: installationID,
+	})
 	if err != nil {
 		return Operation{}, err
 	}

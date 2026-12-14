@@ -56,10 +56,15 @@ func (q *Queries) InsertAuditEvent(ctx context.Context, db DBTX, arg InsertAudit
 }
 
 const listAuditEntries = `-- name: ListAuditEntries :many
-SELECT e.id, e.occurred_at, e.actor_user_id, e.action, e.target, e.metadata, e.request_id, count(*) OVER () AS total
+WITH actors AS (
+	SELECT a.user_id::bigint AS user_id, a.login::text AS login, a.github_id::bigint AS github_id
+	FROM app_installation_actors($2::bigint) a)
+SELECT e.id, e.occurred_at, e.actor_user_id, au.login AS actor_login, au.github_id AS actor_github_id,
+	e.action, e.target, e.metadata, e.request_id, count(*) OVER () AS total
 FROM audit_events e
 JOIN installations i ON i.github_id = e.installation_id AND i.deleted_at IS NULL
 JOIN user_installations ui ON ui.installation_id = i.github_id AND ui.user_id = $1
+LEFT JOIN actors au ON au.user_id = e.actor_user_id
 WHERE e.installation_id = $2 AND ($3::text = '' OR e.action = $3::text)
 ORDER BY
 	CASE WHEN $4::boolean THEN e.occurred_at END DESC,
@@ -79,16 +84,19 @@ type ListAuditEntriesParams struct {
 }
 
 type ListAuditEntriesRow struct {
-	ID          int64
-	OccurredAt  time.Time
-	ActorUserID *int64
-	Action      string
-	Target      *string
-	Metadata    json.RawMessage
-	RequestID   *string
-	Total       int64
+	ID            int64
+	OccurredAt    time.Time
+	ActorUserID   *int64
+	ActorLogin    *string
+	ActorGithubID *int64
+	Action        string
+	Target        *string
+	Metadata      json.RawMessage
+	RequestID     *string
+	Total         int64
 }
 
+// Only actors granted on the audited installation are named: the definer helper returns no row otherwise.
 func (q *Queries) ListAuditEntries(ctx context.Context, db DBTX, arg ListAuditEntriesParams) ([]ListAuditEntriesRow, error) {
 	rows, err := db.Query(ctx, listAuditEntries,
 		arg.ActorUserID,
@@ -109,6 +117,8 @@ func (q *Queries) ListAuditEntries(ctx context.Context, db DBTX, arg ListAuditEn
 			&i.ID,
 			&i.OccurredAt,
 			&i.ActorUserID,
+			&i.ActorLogin,
+			&i.ActorGithubID,
 			&i.Action,
 			&i.Target,
 			&i.Metadata,

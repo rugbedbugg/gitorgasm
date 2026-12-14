@@ -5,7 +5,7 @@ import type { OrgMode } from '@/components/shell/types';
 import { githubUserUrl } from '@/lib/github';
 import { routes } from '@/lib/routes';
 import { formatCount, formatScore } from '@/utils/number';
-import { displayLogin } from '@/utils/text';
+import { displayLogin, pluralize } from '@/utils/text';
 
 import type { ScoreRow, ScoreView } from '../data';
 
@@ -44,7 +44,9 @@ function Name({ login, row, mode }: { login: string; row: ScoreRow; mode: OrgMod
   return (
     <span>
       {rowName(row)}
-      <span className="block text-sm text-muted-foreground">{row.memberCount} members</span>
+      <span className="block text-sm text-muted-foreground">
+        {row.memberCount} {pluralize(row.memberCount, 'member')}
+      </span>
     </span>
   );
 }

@@ -39,7 +39,11 @@ async function violations(container: HTMLElement) {
 describe('ActivityHeatmap', () => {
   it('exposes exact UTC days and counts through the slider only', async () => {
     const { container } = render(<ActivityHeatmap heatmap={heatmap(index => index % 4)} />);
-    expect(screen.getByText('Each square is one day. Days are counted in UTC.')).toBeVisible();
+    expect(
+      screen.getByText(
+        'Each square is one day, counted in UTC. Covers Thu, Jan 1, 2026 – Thu, Dec 31, 2026.'
+      )
+    ).toBeVisible();
     // jsdom has no layout, so base-ui keeps the edge-aligned thumb hidden and nameless to queries.
     const slider = screen.getByRole('slider', { hidden: true });
     const label = document.getElementById(slider.getAttribute('aria-labelledby') ?? '');

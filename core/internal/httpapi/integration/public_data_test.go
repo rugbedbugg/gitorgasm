@@ -251,3 +251,28 @@ func TestPublicReportDataIsServedAndFresh(t *testing.T) {
 		t.Fatalf("fresh report request = %d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestPublicReportOlderThanRetentionReadsAsAbsent(t *testing.T) {
+	h := newHarness(t)
+	h.server.Cfg.GitHubPublicToken = "token"
+	h.srv = h.server.Handler()
+	stale := time.Now().UTC().AddDate(0, 0, -31)
+	h.exec(`INSERT INTO public_reports(login_key,login,account_id,status,requested_at,finished_at,data_as_of,period_start,period_end,overview,repositories,scoreboards)
+		VALUES('initech','Initech',8,'ready',$1,$1,$1,$2,$1,'{"repository_count":1,"counts":{"commit":5},"top_contributors":[]}'::jsonb,'[]'::jsonb,'{"contributors":[],"repositories":[],"teams":[]}'::jsonb)`,
+		stale, stale.AddDate(0, 0, -30))
+
+	if rec := h.do("GET", "/v1/public/organizations/initech", "", nil, nil); rec.Code != http.StatusOK || decode[struct {
+		Source string
+		Report *publicReport
+	}](t, rec) != (struct {
+		Source string
+		Report *publicReport
+	}{"none", nil}) {
+		t.Fatalf("stale report organization = %d %s", rec.Code, rec.Body)
+	}
+	for _, path := range []string{"overview", "scores", "repositories"} {
+		if rec := h.do("GET", "/v1/public/organizations/initech/"+path, "", nil, nil); rec.Code != http.StatusNotFound || decode[publicError](t, rec).Error.Code != "public_data_not_found" {
+			t.Fatalf("stale report %s = %d %s", path, rec.Code, rec.Body)
+		}
+	}
+}

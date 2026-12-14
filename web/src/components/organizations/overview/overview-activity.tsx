@@ -30,7 +30,7 @@ export function OverviewActivity({ login, overview, period }: Props) {
       </SectionCard>
       <SectionCard
         title="Top contributors"
-        className="min-w-0"
+        className="min-w-0 self-start"
         footer={
           <LinkButton variant="outline" size="sm" href={org.scores}>
             See all scores

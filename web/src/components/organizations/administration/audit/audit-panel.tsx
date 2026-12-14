@@ -3,6 +3,8 @@
 import {
   CopyButton,
   DataTable,
+  EmptyState,
+  ExternalLink,
   FilterSelect,
   KeyValueList,
   LoadingRows,
@@ -11,13 +13,15 @@ import {
   TableToolbar,
   Timestamp,
   usePageParams,
+  UserAvatar,
 } from '@/components/common';
 import { Button } from '@/components/ui';
+import { githubUserUrl } from '@/lib/github';
 
 import { ReadError } from '../../feedback';
 import type { AuditEntry } from '../data/types';
 import { useAudit } from '../data/use-audit';
-import { ACTION_OPTIONS } from './audit-actions';
+import { ACTION_OPTIONS, auditActionLabel, auditTarget } from './audit-actions';
 import { useAuditFilters } from './use-audit-filters';
 
 function Details({ entry }: { entry: AuditEntry }) {
@@ -36,6 +40,22 @@ function Details({ entry }: { entry: AuditEntry }) {
       )}
     </div>
   );
+}
+
+function Actor({ entry }: { entry: AuditEntry }) {
+  if (entry.actor_login !== null) {
+    return (
+      <span className="flex items-center gap-2">
+        <UserAvatar
+          login={entry.actor_login}
+          githubId={entry.actor_github_id ?? undefined}
+          size="sm"
+        />
+        <ExternalLink href={githubUserUrl(entry.actor_login)}>{entry.actor_login}</ExternalLink>
+      </span>
+    );
+  }
+  return entry.actor_user_id === null ? 'Not recorded' : `User #${entry.actor_user_id}`;
 }
 
 export function AuditPanel({ login }: { login: string }) {
@@ -86,16 +106,23 @@ export function AuditPanel({ login }: { login: string }) {
           rowLabel={entry => entry.action}
           sort={{ key: 'occurred', order, onSortChange: filters.setSort }}
           empty={
-            <p className="text-muted-foreground">
-              {action === 'all' ? 'No audit events yet.' : 'No audit events match this action.'}
-            </p>
+            <EmptyState
+              pose="search"
+              headingLevel={3}
+              title="No audit events"
+              description={
+                action === 'all'
+                  ? 'Actions on this organization appear here.'
+                  : 'No events match this action.'
+              }
+            />
           }
           rowExpansion={entry => <Details entry={entry} />}
           columns={[
             {
               id: 'action',
               header: 'Event',
-              cell: entry => <span className="font-medium">{entry.action}</span>,
+              cell: entry => <span className="font-medium">{auditActionLabel(entry.action)}</span>,
             },
             {
               id: 'when',
@@ -107,10 +134,9 @@ export function AuditPanel({ login }: { login: string }) {
             {
               id: 'actor',
               header: 'By',
-              cell: entry =>
-                entry.actor_user_id === null ? 'Not recorded' : `User ID ${entry.actor_user_id}`,
+              cell: entry => <Actor entry={entry} />,
             },
-            { id: 'target', header: 'Target', cell: entry => entry.target ?? '—' },
+            { id: 'target', header: 'Target', cell: entry => auditTarget(entry.target) },
           ]}
         />
       )}

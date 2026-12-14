@@ -5,7 +5,7 @@ import { NuqsTestingAdapter } from 'nuqs/adapters/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { api, ApiError } from '@/api';
-import { boardFor, daily } from '@/test/fixtures/scores';
+import { boardFor, daily, teamBoard, totals } from '@/test/fixtures/scores';
 import { unhandled } from '@/test/unhandled';
 
 import { ScoresView } from '../scores-view';
@@ -17,10 +17,10 @@ vi.mock('../../sync/use-sync-status', () => ({
 }));
 afterEach(() => vi.restoreAllMocks());
 
-function renderScores() {
+function renderScores(searchParams = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <NuqsTestingAdapter hasMemory>
+    <NuqsTestingAdapter hasMemory searchParams={searchParams}>
       <QueryClientProvider client={client}>
         <ScoresView login="acme" />
       </QueryClientProvider>
@@ -257,5 +257,72 @@ describe('ScoresView', () => {
         responseType: 'blob',
       })
     );
+  });
+
+  it('restores a long preset from the URL and calculates it', async () => {
+    const spy = vi.spyOn(api, 'request').mockImplementation(async config => {
+      if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!/\/scores(\/query)?$/.test(config.url ?? '')) return unhandled(config);
+      return { data: daily };
+    });
+    renderScores('?period=last90_days');
+    expect(await screen.findByLabelText('Period')).toHaveTextContent('Last 90 days');
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          method: 'POST',
+          url: '/v1/organizations/acme/scores/query',
+          data: expect.objectContaining({
+            period: { kind: 'preset', preset: 'last90_days' },
+          }),
+        })
+      )
+    );
+  });
+
+  it('explains an idle teams board and counts one member in the singular', async () => {
+    const noCounts = Object.fromEntries(Object.keys(totals.counts).map(key => [key, 0]));
+    const idle = {
+      ...teamBoard,
+      data: [
+        {
+          ...totals,
+          score: 0,
+          counts: noCounts,
+          teamSlug: 'solo',
+          teamName: 'Solo team',
+          memberCount: 1,
+        },
+      ],
+    };
+    vi.spyOn(api, 'request').mockImplementation(async config => {
+      if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
+      const view = (config.params as { view?: string } | undefined)?.view;
+      return { data: view === 'teams' ? idle : boardFor(view) };
+    });
+    renderScores('?view=teams');
+    expect(await screen.findByText('1 member')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        /^The teams shown recorded no activity between .+\. They are listed with zero scores\.$/
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('does not call a team idle when its events earned no points', async () => {
+    const unscored = {
+      ...teamBoard,
+      data: [{ ...totals, score: 0, teamSlug: 'solo', teamName: 'Solo team', memberCount: 1 }],
+    };
+    vi.spyOn(api, 'request').mockImplementation(async config => {
+      if (config.url?.endsWith('/presets')) return { data: { data: [] } };
+      if (!config.url?.endsWith('/scores')) return unhandled(config);
+      const view = (config.params as { view?: string } | undefined)?.view;
+      return { data: view === 'teams' ? unscored : boardFor(view) };
+    });
+    renderScores('?view=teams');
+    expect(await screen.findByText('1 member')).toBeInTheDocument();
+    expect(screen.queryByText(/recorded no activity/)).not.toBeInTheDocument();
   });
 });

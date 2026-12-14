@@ -32,13 +32,20 @@ export function ActivityHeatmap({ heatmap }: Props) {
   const labelId = useId();
   const maximum = Math.max(0, ...days.map(day => day.count));
   const day = days[selected];
+  // Days are UTC buckets, so the covered range is named from them, never in the viewer's zone.
+  const firstDay = days[0];
+  const lastDay = days.at(-1);
+  const covers =
+    firstDay && lastDay
+      ? ` Covers ${formatUtcDay(firstDay.date)} – ${formatUtcDay(lastDay.date)}.`
+      : '';
   const valueText = (index: number) =>
     days[index] ? `${formatUtcDay(days[index].date)}: ${eventsLabel(days[index].count)}` : '';
 
   return (
     <SectionCard
       title="Daily activity"
-      description="Each square is one day. Days are counted in UTC."
+      description={`Each square is one day, counted in UTC.${covers}`}
     >
       {!days.length || !day ? (
         <EmptyState

@@ -1,6 +1,6 @@
 'use client';
 
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, XAxis, YAxis } from 'recharts';
 
 import { DataTable, type Column } from '@/components/common';
 import {
@@ -32,7 +32,13 @@ const columns: Column<Row>[] = [
   { id: 'count', header: 'Contributions', cell: row => formatCount(row.count), align: 'end' },
 ];
 
-export function ActivityChart({ counts }: { counts: Counts }) {
+interface Props {
+  counts: Counts;
+  // Off where a visible table on the page already carries the same numbers.
+  accessibleTable?: boolean;
+}
+
+export function ActivityChart({ counts, accessibleTable = true }: Props) {
   const rows: Row[] = (Object.keys(COUNT_LABELS) as Kind[]).map(kind => ({
     kind,
     label: COUNT_LABELS[kind],
@@ -44,32 +50,41 @@ export function ActivityChart({ counts }: { counts: Counts }) {
 
   return (
     <div className="min-w-0">
-      {/* The table below carries the same numbers for assistive tech. */}
+      {/* The table below, or the page's visible breakdown, carries the same numbers for assistive tech. */}
       <ChartContainer config={chartConfig} aria-hidden="true" className="aspect-auto h-80 w-full">
         <BarChart
           accessibilityLayer={false}
           data={rows}
           layout="vertical"
-          margin={{ left: 4, right: 16 }}
+          margin={{ left: 4, right: 40 }}
         >
           <CartesianGrid horizontal={false} />
           {!empty && (
-            <YAxis dataKey="label" type="category" tickLine={false} axisLine={false} width={112} />
+            <YAxis dataKey="label" type="category" tickLine={false} axisLine={false} width={132} />
           )}
           {!empty && <XAxis dataKey="count" type="number" allowDecimals={false} tickLine={false} />}
           <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
-          <Bar dataKey="count" fill="var(--color-count)" radius={4} />
+          <Bar dataKey="count" fill="var(--color-count)" radius={4}>
+            <LabelList
+              dataKey="count"
+              position="right"
+              className="fill-muted-foreground"
+              formatter={(value: unknown) => formatCount(Number(value))}
+            />
+          </Bar>
         </BarChart>
       </ChartContainer>
       {/* The table's scroll container would be a 1px scroll region that axe flags as unfocusable. */}
-      <div className="sr-only [&_[data-slot=table-container]]:overflow-visible">
-        <DataTable
-          caption="Contributions by type"
-          columns={columns}
-          rows={rows}
-          getKey={row => row.kind}
-        />
-      </div>
+      {accessibleTable && (
+        <div className="sr-only [&_[data-slot=table-container]]:overflow-visible">
+          <DataTable
+            caption="Contributions by type"
+            columns={columns}
+            rows={rows}
+            getKey={row => row.kind}
+          />
+        </div>
+      )}
     </div>
   );
 }

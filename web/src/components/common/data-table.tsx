@@ -10,7 +10,9 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { useIsMobile } from '@/hooks';
 
+import { DataTableCards } from './data-table-cards';
 import { DataTableRow } from './data-table-row';
 import type { Column, TableSort } from './data-table-types';
 import { SortHeader } from './sort-header';
@@ -37,6 +39,7 @@ export function DataTable<T>({
   sort,
 }: Props<T>) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  const mobile = useIsMobile();
   if (rows.length === 0 && empty) return <>{empty}</>;
 
   const toggle = (key: string) =>
@@ -45,6 +48,23 @@ export function DataTable<T>({
       if (!next.delete(key)) next.add(key);
       return next;
     });
+
+  // A phone stacks each row into a card, so no column is clipped off-screen. Sorting stays desktop-only.
+  if (mobile) {
+    return (
+      <DataTableCards
+        caption={caption}
+        columns={columns}
+        rows={rows}
+        getKey={getKey}
+        rowExpansion={rowExpansion}
+        rowLabel={rowLabel}
+        sort={sort}
+        open={open}
+        onToggle={toggle}
+      />
+    );
+  }
 
   return (
     <Table>

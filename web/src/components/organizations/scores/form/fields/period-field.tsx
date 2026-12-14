@@ -16,6 +16,8 @@ import {
 const PERIODS = [
   { value: 'last30_days', label: 'Last 30 days' },
   { value: 'last7_days', label: 'Last 7 days' },
+  { value: 'last90_days', label: 'Last 90 days' },
+  { value: 'last365_days', label: 'Last 12 months' },
   { value: 'today', label: 'Today' },
   { value: 'this_week', label: 'This week' },
   { value: 'this_month', label: 'This month' },

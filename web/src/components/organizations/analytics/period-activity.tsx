@@ -8,9 +8,10 @@ import { eventTotal } from './model/event-total';
 interface Props {
   overview: Overview;
   period: Period;
+  accessibleTable?: boolean;
 }
 
-export function PeriodActivity({ overview, period }: Props) {
+export function PeriodActivity({ overview, period, accessibleTable }: Props) {
   if (eventTotal(overview.counts) === 0 && overview.last_activity_at) {
     return (
       <NoPeriodActivity
@@ -20,5 +21,5 @@ export function PeriodActivity({ overview, period }: Props) {
       />
     );
   }
-  return <ActivityChart counts={overview.counts} />;
+  return <ActivityChart counts={overview.counts} accessibleTable={accessibleTable} />;
 }

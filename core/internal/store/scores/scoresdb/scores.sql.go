@@ -12,16 +12,20 @@ import (
 )
 
 const activateScoringPreset = `-- name: ActivateScoringPreset :exec
-UPDATE scoring_presets SET is_active = true, updated_at = now() WHERE installation_id = $1 AND name = $2
+UPDATE scoring_presets SET is_active = true, updated_at = now()
+WHERE scoring_presets.installation_id = $1 AND scoring_presets.name = $2
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = $3)
 `
 
 type ActivateScoringPresetParams struct {
 	InstallationID int64
 	Name           string
+	UserID         int64
 }
 
 func (q *Queries) ActivateScoringPreset(ctx context.Context, db DBTX, arg ActivateScoringPresetParams) error {
-	_, err := db.Exec(ctx, activateScoringPreset, arg.InstallationID, arg.Name)
+	_, err := db.Exec(ctx, activateScoringPreset, arg.InstallationID, arg.Name, arg.UserID)
 	return err
 }
 
@@ -78,11 +82,19 @@ func (q *Queries) ClaimProvisionalScoringSlot(ctx context.Context, db DBTX, arg 
 }
 
 const deactivateScoringPresets = `-- name: DeactivateScoringPresets :exec
-UPDATE scoring_presets SET is_active = false, updated_at = now() WHERE installation_id = $1 AND is_active
+UPDATE scoring_presets SET is_active = false, updated_at = now()
+WHERE scoring_presets.installation_id = $1 AND scoring_presets.is_active
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = $2)
 `
 
-func (q *Queries) DeactivateScoringPresets(ctx context.Context, db DBTX, installationID int64) error {
-	_, err := db.Exec(ctx, deactivateScoringPresets, installationID)
+type DeactivateScoringPresetsParams struct {
+	InstallationID int64
+	UserID         int64
+}
+
+func (q *Queries) DeactivateScoringPresets(ctx context.Context, db DBTX, arg DeactivateScoringPresetsParams) error {
+	_, err := db.Exec(ctx, deactivateScoringPresets, arg.InstallationID, arg.UserID)
 	return err
 }
 
@@ -103,16 +115,19 @@ func (q *Queries) DeleteOlderScoreSnapshots(ctx context.Context, db DBTX, arg De
 }
 
 const deleteScoringPreset = `-- name: DeleteScoringPreset :exec
-DELETE FROM scoring_presets WHERE installation_id = $1 AND name = $2
+DELETE FROM scoring_presets WHERE scoring_presets.installation_id = $1 AND scoring_presets.name = $2
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = $3)
 `
 
 type DeleteScoringPresetParams struct {
 	InstallationID int64
 	Name           string
+	UserID         int64
 }
 
 func (q *Queries) DeleteScoringPreset(ctx context.Context, db DBTX, arg DeleteScoringPresetParams) error {
-	_, err := db.Exec(ctx, deleteScoringPreset, arg.InstallationID, arg.Name)
+	_, err := db.Exec(ctx, deleteScoringPreset, arg.InstallationID, arg.Name, arg.UserID)
 	return err
 }
 
@@ -153,12 +168,15 @@ func (q *Queries) GetPublicScoringState(ctx context.Context, db DBTX, installati
 }
 
 const getScoringPreset = `-- name: GetScoringPreset :one
-SELECT name, query, is_active FROM scoring_presets WHERE installation_id = $1 AND name = $2
+SELECT name, query, is_active FROM scoring_presets WHERE scoring_presets.installation_id = $1 AND scoring_presets.name = $2
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = $3)
 `
 
 type GetScoringPresetParams struct {
 	InstallationID int64
 	Name           string
+	UserID         int64
 }
 
 type GetScoringPresetRow struct {
@@ -168,23 +186,26 @@ type GetScoringPresetRow struct {
 }
 
 func (q *Queries) GetScoringPreset(ctx context.Context, db DBTX, arg GetScoringPresetParams) (GetScoringPresetRow, error) {
-	row := db.QueryRow(ctx, getScoringPreset, arg.InstallationID, arg.Name)
+	row := db.QueryRow(ctx, getScoringPreset, arg.InstallationID, arg.Name, arg.UserID)
 	var i GetScoringPresetRow
 	err := row.Scan(&i.Name, &i.Query, &i.IsActive)
 	return i, err
 }
 
 const getScoringPresetActive = `-- name: GetScoringPresetActive :one
-SELECT is_active FROM scoring_presets WHERE installation_id = $1 AND name = $2
+SELECT is_active FROM scoring_presets WHERE scoring_presets.installation_id = $1 AND scoring_presets.name = $2
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = scoring_presets.installation_id AND ui.user_id = $3)
 `
 
 type GetScoringPresetActiveParams struct {
 	InstallationID int64
 	Name           string
+	UserID         int64
 }
 
 func (q *Queries) GetScoringPresetActive(ctx context.Context, db DBTX, arg GetScoringPresetActiveParams) (bool, error) {
-	row := db.QueryRow(ctx, getScoringPresetActive, arg.InstallationID, arg.Name)
+	row := db.QueryRow(ctx, getScoringPresetActive, arg.InstallationID, arg.Name, arg.UserID)
 	var is_active bool
 	err := row.Scan(&is_active)
 	return is_active, err
@@ -738,8 +759,11 @@ func (q *Queries) UpsertScoreSnapshot(ctx context.Context, db DBTX, arg UpsertSc
 const upsertScoringPreset = `-- name: UpsertScoringPreset :one
 INSERT INTO scoring_presets (installation_id, name, query)
 SELECT $1::bigint, $2::text, $3::jsonb
-WHERE (SELECT count(*) FROM scoring_presets WHERE installation_id = $1) < $4::bigint
-	OR EXISTS (SELECT 1 FROM scoring_presets WHERE installation_id = $1 AND name = $2)
+WHERE ((SELECT count(*) FROM scoring_presets WHERE installation_id = $1) < $4::bigint
+	OR EXISTS (SELECT 1 FROM scoring_presets WHERE installation_id = $1 AND name = $2))
+	-- A missing row means the preset limit, or a grant revoked after lockPresets; the caller tells them apart.
+	AND EXISTS (SELECT 1 FROM user_installations ui
+		WHERE ui.installation_id = $1::bigint AND ui.user_id = $5)
 ON CONFLICT (installation_id, name) DO UPDATE SET query = EXCLUDED.query, updated_at = now()
 RETURNING name, query, is_active
 `
@@ -749,6 +773,7 @@ type UpsertScoringPresetParams struct {
 	Name           string
 	Query          json.RawMessage
 	MaxPresets     int64
+	UserID         int64
 }
 
 type UpsertScoringPresetRow struct {
@@ -763,6 +788,7 @@ func (q *Queries) UpsertScoringPreset(ctx context.Context, db DBTX, arg UpsertSc
 		arg.Name,
 		arg.Query,
 		arg.MaxPresets,
+		arg.UserID,
 	)
 	var i UpsertScoringPresetRow
 	err := row.Scan(&i.Name, &i.Query, &i.IsActive)

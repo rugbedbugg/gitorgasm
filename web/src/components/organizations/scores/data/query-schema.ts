@@ -58,7 +58,15 @@ export const scoreQuerySchema = z.strictObject({
         ),
       z.strictObject({
         kind: z.literal('preset'),
-        preset: z.enum(['today', 'this_week', 'this_month', 'last7_days', 'last30_days']),
+        preset: z.enum([
+          'today',
+          'this_week',
+          'this_month',
+          'last7_days',
+          'last30_days',
+          'last90_days',
+          'last365_days',
+        ]),
         as_of: instant.optional(),
       }),
     ])

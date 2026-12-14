@@ -63,15 +63,18 @@ export function PublicScoreTabs({
         ))}
       </TabsList>
       <TabsContent value={view} className="space-y-3 pt-2">
-        <TableToolbar>
-          <SearchField
-            label="Find in table"
-            value={search.text}
-            updating={search.pending}
-            onChange={search.setText}
-            onClear={search.clear}
-          />
-        </TableToolbar>
+        {/* An empty board offers no search over nothing, unless a search made it empty. */}
+        {(result.data.length > 0 || q || search.text) && (
+          <TableToolbar>
+            <SearchField
+              label="Find in table"
+              value={search.text}
+              updating={search.pending}
+              onChange={search.setText}
+              onClear={search.clear}
+            />
+          </TableToolbar>
+        )}
         <ScoreBoard
           login={login}
           view={view}

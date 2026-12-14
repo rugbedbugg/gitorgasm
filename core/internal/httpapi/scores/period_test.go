@@ -29,6 +29,8 @@ func TestResolvePeriod(t *testing.T) {
 		{name: "all", query: scoreQuery{"period": map[string]any{"kind": "all"}}},
 		{name: "last 7 days", query: preset("last7_days"), start: instant("2026-11-27T15:30:00Z"), end: instant(asOf)},
 		{name: "last 30 days", query: preset("last30_days"), start: instant("2026-11-04T15:30:00Z"), end: instant(asOf)},
+		{name: "last 90 days", query: preset("last90_days"), start: instant("2026-09-05T15:30:00Z"), end: instant(asOf)},
+		{name: "last 365 days", query: preset("last365_days"), start: instant("2025-12-04T15:30:00Z"), end: instant(asOf)},
 		{name: "today", query: preset("today"), start: instant("2026-12-04T00:00:00Z"), end: instant(asOf)},
 		{name: "this week starts Monday", query: preset("this_week"), start: instant("2026-11-30T00:00:00Z"), end: instant(asOf)},
 		{name: "this month", query: preset("this_month"), start: instant("2026-12-01T00:00:00Z"), end: instant(asOf)},

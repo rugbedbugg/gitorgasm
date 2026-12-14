@@ -17,6 +17,34 @@ interface Props<T> {
   onToggle(key: string): void;
 }
 
+export const detailsIdFor = (rowKey: string) => `details-${rowKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+
+interface ToggleProps {
+  label: string;
+  open: boolean;
+  detailsId: string;
+  onClick(): void;
+}
+
+export function DetailsToggle({ label, open, detailsId, onClick }: ToggleProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      aria-label={`Show details for ${label}`}
+      aria-expanded={open}
+      aria-controls={open ? detailsId : undefined}
+      onClick={onClick}
+    >
+      <ChevronRight
+        aria-hidden="true"
+        className={cn('transition-transform motion-reduce:transition-none', open && 'rotate-90')}
+      />
+    </Button>
+  );
+}
+
 export function DataTableRow<T>({
   row,
   rowKey,
@@ -26,30 +54,19 @@ export function DataTableRow<T>({
   open,
   onToggle,
 }: Props<T>) {
-  const detailsId = `details-${rowKey.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
+  const detailsId = detailsIdFor(rowKey);
 
   return (
     <>
       <TableRow data-state={open ? 'open' : undefined}>
         {expansion && (
           <TableCell className="w-10">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`Show details for ${label}`}
-              aria-expanded={open}
-              aria-controls={open ? detailsId : undefined}
+            <DetailsToggle
+              label={label}
+              open={open}
+              detailsId={detailsId}
               onClick={() => onToggle(rowKey)}
-            >
-              <ChevronRight
-                aria-hidden="true"
-                className={cn(
-                  'transition-transform motion-reduce:transition-none',
-                  open && 'rotate-90'
-                )}
-              />
-            </Button>
+            />
           </TableCell>
         )}
         {columns.map(column => (

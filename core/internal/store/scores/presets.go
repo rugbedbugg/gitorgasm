@@ -102,8 +102,16 @@ func UpsertScoringPreset(ctx context.Context, tx pgx.Tx, installationID, userID 
 		return preset, 0, err
 	}
 	saved, err := queries.UpsertScoringPreset(ctx, tx, scoresdb.UpsertScoringPresetParams{
-		InstallationID: installationID, Name: name, Query: query, MaxPresets: MaxScoringPresets})
+		InstallationID: installationID, Name: name, Query: query, MaxPresets: MaxScoringPresets, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
+		// A grant revoked after lockPresets also yields no row; that is a missing organization, not a full one.
+		granted, accessErr := queries.HasPresetAccess(ctx, tx, scoresdb.HasPresetAccessParams{InstallationID: installationID, UserID: userID})
+		if accessErr != nil {
+			return preset, 0, accessErr
+		}
+		if !granted {
+			return preset, 0, store.ErrNotFound
+		}
 		return preset, 0, ErrPresetLimit
 	}
 	if err != nil {
@@ -118,7 +126,7 @@ func DeleteScoringPreset(ctx context.Context, tx pgx.Tx, installationID, userID 
 	if err := lockPresets(ctx, tx, installationID, userID); err != nil {
 		return err
 	}
-	active, err := queries.GetScoringPresetActive(ctx, tx, scoresdb.GetScoringPresetActiveParams{InstallationID: installationID, Name: name})
+	active, err := queries.GetScoringPresetActive(ctx, tx, scoresdb.GetScoringPresetActiveParams{InstallationID: installationID, Name: name, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrPresetNotFound
 	}
@@ -128,7 +136,7 @@ func DeleteScoringPreset(ctx context.Context, tx pgx.Tx, installationID, userID 
 	if active {
 		return ErrPresetActive
 	}
-	return queries.DeleteScoringPreset(ctx, tx, scoresdb.DeleteScoringPresetParams{InstallationID: installationID, Name: name})
+	return queries.DeleteScoringPreset(ctx, tx, scoresdb.DeleteScoringPresetParams{InstallationID: installationID, Name: name, UserID: userID})
 }
 
 func ActivateScoringPreset(ctx context.Context, tx pgx.Tx, installationID, userID int64, name string) (ScoringPreset, int64, error) {
@@ -136,7 +144,7 @@ func ActivateScoringPreset(ctx context.Context, tx pgx.Tx, installationID, userI
 	if err := lockPresets(ctx, tx, installationID, userID); err != nil {
 		return preset, 0, err
 	}
-	found, err := queries.GetScoringPreset(ctx, tx, scoresdb.GetScoringPresetParams{InstallationID: installationID, Name: name})
+	found, err := queries.GetScoringPreset(ctx, tx, scoresdb.GetScoringPresetParams{InstallationID: installationID, Name: name, UserID: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return preset, 0, ErrPresetNotFound
 	}
@@ -151,10 +159,10 @@ func ActivateScoringPreset(ctx context.Context, tx pgx.Tx, installationID, userI
 	if err != nil {
 		return preset, 0, err
 	}
-	if err := queries.DeactivateScoringPresets(ctx, tx, installationID); err != nil {
+	if err := queries.DeactivateScoringPresets(ctx, tx, scoresdb.DeactivateScoringPresetsParams{InstallationID: installationID, UserID: userID}); err != nil {
 		return preset, 0, err
 	}
-	if err := queries.ActivateScoringPreset(ctx, tx, scoresdb.ActivateScoringPresetParams{InstallationID: installationID, Name: name}); err != nil {
+	if err := queries.ActivateScoringPreset(ctx, tx, scoresdb.ActivateScoringPresetParams{InstallationID: installationID, Name: name, UserID: userID}); err != nil {
 		return preset, 0, err
 	}
 	preset.IsActive = true

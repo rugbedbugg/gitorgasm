@@ -1,26 +1,34 @@
+import { EmptyState } from '@/components/common';
 import { Skeleton } from '@/components/ui';
 
 import { isReadDenied, ReadError } from '../feedback';
 import { ActivityHeatmap } from './activity-heatmap';
 import { ContributorStats } from './contributor-stats';
-import type { HeatmapQuery, ProfileQuery } from './data';
+import type { Contributor, HeatmapQuery } from './data';
 import { ProfileRepositories } from './profile-repositories';
 
 interface Props {
   login: string;
-  profile: ProfileQuery;
+  profile: Contributor;
   heatmap: HeatmapQuery;
+  completeDays: boolean;
 }
 
-export function ContributorProfile({ login, profile, heatmap }: Props) {
-  const first = profile.data;
-  if (!first) return null;
-
+export function ContributorProfile({ login, profile, heatmap, completeDays }: Props) {
   return (
     <>
-      <ContributorStats profile={first} />
-      {heatmap.isPending && <Skeleton className="h-48" />}
-      {heatmap.isError && (
+      <ContributorStats profile={profile} />
+      {!completeDays && (
+        <EmptyState
+          pose="sleep"
+          headingLevel={3}
+          compact
+          title="No complete days yet"
+          description="Daily activity counts whole UTC days. This period has none before the latest sync."
+        />
+      )}
+      {completeDays && heatmap.isPending && <Skeleton className="h-48" />}
+      {completeDays && heatmap.isError && (
         <ReadError
           error={heatmap.error}
           subject="daily activity"
@@ -29,8 +37,10 @@ export function ContributorProfile({ login, profile, heatmap }: Props) {
           onRetry={() => void heatmap.refetch()}
         />
       )}
-      {heatmap.data && !isReadDenied(heatmap.error) && <ActivityHeatmap heatmap={heatmap.data} />}
-      <ProfileRepositories repositories={first.repositories} collected={!!first.from} />
+      {completeDays && heatmap.data && !isReadDenied(heatmap.error) && (
+        <ActivityHeatmap heatmap={heatmap.data} />
+      )}
+      <ProfileRepositories repositories={profile.repositories} collected={!!profile.from} />
     </>
   );
 }

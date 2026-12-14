@@ -12,6 +12,7 @@ import {
 
 import { isReadDenied, ReadError } from '../feedback';
 import { processingProgress, usePublicationRefetch, useSyncStatus } from '../sync';
+import { ActivityBreakdown } from './activity-breakdown';
 import { AnalyticsStats } from './analytics-stats';
 import { useOverview } from './data';
 import { DataStatus, PeriodLabel } from './display';
@@ -72,10 +73,13 @@ export function AnalyticsView({ login }: Props) {
               description="Contributions by type in this period. Bots are included."
               className="lg:col-span-2"
             >
-              <PeriodActivity overview={data} period={period} />
+              <PeriodActivity overview={data} period={period} accessibleTable={false} />
             </SectionCard>
             <TopContributors login={login} overview={data} />
           </div>
+          <SectionCard title="Breakdown" description="Every recorded activity type in this period.">
+            <ActivityBreakdown counts={data.counts} />
+          </SectionCard>
         </>
       )}
     </PageBody>

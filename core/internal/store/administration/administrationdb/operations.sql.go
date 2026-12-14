@@ -176,8 +176,16 @@ SELECT o.id, o.kind, o.status, o.team_slug, o.role,
 FROM administration_operations o
 JOIN administration_targets t ON t.operation_id = o.id
 WHERE o.id = $1
+	AND o.actor_user_id = $2::bigint
+	AND o.installation_id = $3::bigint
 ORDER BY t.position
 `
+
+type ReadRawOperationParams struct {
+	ID             string
+	ActorUserID    int64
+	InstallationID int64
+}
 
 type ReadRawOperationRow struct {
 	ID                string
@@ -204,8 +212,8 @@ type ReadRawOperationRow struct {
 	ResultSlug        *string
 }
 
-func (q *Queries) ReadRawOperation(ctx context.Context, db DBTX, id string) ([]ReadRawOperationRow, error) {
-	rows, err := db.Query(ctx, readRawOperation, id)
+func (q *Queries) ReadRawOperation(ctx context.Context, db DBTX, arg ReadRawOperationParams) ([]ReadRawOperationRow, error) {
+	rows, err := db.Query(ctx, readRawOperation, arg.ID, arg.ActorUserID, arg.InstallationID)
 	if err != nil {
 		return nil, err
 	}

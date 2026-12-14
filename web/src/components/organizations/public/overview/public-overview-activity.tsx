@@ -1,6 +1,5 @@
 import { BarList, KeyValueList, SectionCard } from '@/components/common';
 import { LinkButton } from '@/components/ui';
-import { NO_ACTIVITY_THIS_PERIOD } from '@/lib/copy';
 import { routes } from '@/lib/routes';
 import { formatCount } from '@/utils/number';
 
@@ -35,7 +34,7 @@ export function PublicOverviewActivity({ overview }: { overview: PublicOverview 
         {top.length ? (
           <BarList items={top} valueLabel={eventsLabel} />
         ) : (
-          <p className="text-sm text-muted-foreground">{NO_ACTIVITY_THIS_PERIOD}</p>
+          <p className="text-sm text-muted-foreground">No public activity in the last 30 days.</p>
         )}
       </SectionCard>
       <SectionCard title="Activity" className="min-w-0">

@@ -27,7 +27,13 @@ export {
   sortParsers,
 } from './pagination/url-state';
 export { PeriodSelect, usePeriod } from './period-select';
-export { DEFAULT_PERIOD, periodOption, periodRange, smallestPeriodContaining } from './period';
+export {
+  DEFAULT_PERIOD,
+  isEmptyRange,
+  periodOption,
+  periodRange,
+  smallestPeriodContaining,
+} from './period';
 export type { Period, PeriodRange } from './types';
 export { SectionCard } from './section-card';
 export { SearchField } from './search-field';

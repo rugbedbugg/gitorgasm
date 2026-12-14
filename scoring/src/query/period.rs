@@ -18,6 +18,10 @@ pub enum PeriodPreset {
     Last7Days,
     /// The previous thirty 24-hour days.
     Last30Days,
+    /// The previous ninety 24-hour days.
+    Last90Days,
+    /// The previous 365 24-hour days.
+    Last365Days,
 }
 
 /// A time interval. Every bounded interval includes its start and excludes its end.
@@ -55,6 +59,8 @@ impl Period {
                 let start = match preset {
                     PeriodPreset::Last7Days => as_of.checked_sub_days(7),
                     PeriodPreset::Last30Days => as_of.checked_sub_days(30),
+                    PeriodPreset::Last90Days => as_of.checked_sub_days(90),
+                    PeriodPreset::Last365Days => as_of.checked_sub_days(365),
                     PeriodPreset::Today | PeriodPreset::ThisWeek | PeriodPreset::ThisMonth => {
                         let day = match preset {
                             PeriodPreset::Today => Some(date),
@@ -62,7 +68,10 @@ impl Period {
                                 date.checked_sub(Duration::days(i64::from(date.weekday().number_days_from_monday())))
                             }
                             PeriodPreset::ThisMonth => Date::from_calendar_date(date.year(), date.month(), 1).ok(),
-                            PeriodPreset::Last7Days | PeriodPreset::Last30Days => None,
+                            PeriodPreset::Last7Days
+                            | PeriodPreset::Last30Days
+                            | PeriodPreset::Last90Days
+                            | PeriodPreset::Last365Days => None,
                         };
                         day.and_then(|day| PeriodInstant::try_from(day.with_time(Time::MIDNIGHT).assume_utc()).ok())
                     }

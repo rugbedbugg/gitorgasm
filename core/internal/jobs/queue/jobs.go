@@ -148,6 +148,11 @@ type PurgeWebhookDeliveries struct{}
 
 func (PurgeWebhookDeliveries) Kind() string { return "purge_webhook_deliveries" }
 
+// PurgePublicReports deletes public reports after their retention window.
+type PurgePublicReports struct{}
+
+func (PurgePublicReports) Kind() string { return "purge_public_reports" }
+
 // ProcessWebhook points at a stored webhook delivery.
 type ProcessWebhook struct {
 	DeliveryID string `json:"delivery_id"`

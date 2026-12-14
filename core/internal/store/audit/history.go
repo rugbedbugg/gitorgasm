@@ -14,13 +14,15 @@ import (
 
 // Entry is the public, tenant-scoped audit representation.
 type Entry struct {
-	ID          int64           `json:"id"`
-	OccurredAt  time.Time       `json:"occurred_at"`
-	ActorUserID *int64          `json:"actor_user_id"`
-	Action      string          `json:"action"`
-	Target      *string         `json:"target"`
-	Metadata    json.RawMessage `json:"metadata"`
-	RequestID   *string         `json:"request_id"`
+	ID            int64           `json:"id"`
+	OccurredAt    time.Time       `json:"occurred_at"`
+	ActorUserID   *int64          `json:"actor_user_id"`
+	ActorLogin    *string         `json:"actor_login"`
+	ActorGitHubID *int64          `json:"actor_github_id"`
+	Action        string          `json:"action"`
+	Target        *string         `json:"target"`
+	Metadata      json.RawMessage `json:"metadata"`
+	RequestID     *string         `json:"request_id"`
 }
 
 // List returns one page of entries ordered by occurrence time (newest first when descending)
@@ -59,7 +61,8 @@ func List(ctx context.Context, q store.DBTX, actorUserID, installationID int64, 
 	var total int64
 	for _, r := range rows {
 		total = r.Total
-		entries = append(entries, Entry{ID: r.ID, OccurredAt: r.OccurredAt, ActorUserID: r.ActorUserID, Action: r.Action,
+		entries = append(entries, Entry{ID: r.ID, OccurredAt: r.OccurredAt, ActorUserID: r.ActorUserID,
+			ActorLogin: r.ActorLogin, ActorGitHubID: r.ActorGithubID, Action: r.Action,
 			Target: r.Target, Metadata: r.Metadata, RequestID: r.RequestID})
 	}
 	return entries, total, nil

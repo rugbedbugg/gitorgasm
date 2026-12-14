@@ -79,6 +79,10 @@ func presetStart(preset string, end time.Time, leap bool) (time.Time, error) {
 		return end.AddDate(0, 0, -7), nil
 	case "last30_days":
 		return end.AddDate(0, 0, -30), nil
+	case "last90_days":
+		return end.AddDate(0, 0, -90), nil
+	case "last365_days":
+		return end.AddDate(0, 0, -365), nil
 	case "today":
 		return midnight, nil
 	case "this_week":

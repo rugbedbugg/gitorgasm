@@ -1,12 +1,13 @@
 import {
   DataTable,
+  EmptyState,
   ExternalLink,
   Pagination,
   SectionCard,
   usePageParams,
   type Column,
 } from '@/components/common';
-import { AFTER_FIRST_SYNC } from '@/lib/copy';
+import { AFTER_FIRST_SYNC, NO_ACTIVITY_THIS_PERIOD } from '@/lib/copy';
 import { githubRepositoryUrl } from '@/lib/github';
 import { formatCount } from '@/utils/number';
 
@@ -27,8 +28,9 @@ const columns: Column<Repository>[] = [
       <ExternalLink
         href={githubRepositoryUrl(repository.full_name)}
         aria-label={`Open ${repository.full_name} on GitHub`}
+        title={repository.full_name}
       >
-        {repository.full_name}
+        {repository.name}
       </ExternalLink>
     ),
   },
@@ -63,9 +65,13 @@ export function ProfileRepositories({ repositories, collected }: Props) {
           rows={repositories.data}
           getKey={repository => String(repository.repository_id)}
           empty={
-            <p className="text-muted-foreground">
-              {collected ? 'No repository activity in this period.' : AFTER_FIRST_SYNC}
-            </p>
+            <EmptyState
+              pose="sleep"
+              headingLevel={3}
+              compact
+              title="No repository activity"
+              description={collected ? NO_ACTIVITY_THIS_PERIOD : AFTER_FIRST_SYNC}
+            />
           }
         />
         {repositories.page.total_pages > 0 && (

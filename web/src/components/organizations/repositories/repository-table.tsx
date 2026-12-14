@@ -10,13 +10,19 @@ import {
   type TableSort,
 } from '@/components/common';
 import type { OrgMode } from '@/components/shell/types';
+import { Badge } from '@/components/ui';
 import { githubRepositoryUrl } from '@/lib/github';
 import { formatCount } from '@/utils/number';
 
 // The fields private and public repository rows share.
 interface RepositoryRow {
   github_id: number;
+  name: string;
   full_name: string;
+  // Public rows carry fork and archived but not private.
+  private?: boolean;
+  fork?: boolean;
+  archived?: boolean;
   description: string | null;
   language: string | null;
   stargazers: number;
@@ -32,13 +38,19 @@ const COLUMNS: Column<RepositoryRow>[] = [
     className: 'min-w-64 whitespace-normal',
     cell: repository => (
       <div className="space-y-1">
-        <ExternalLink
-          href={githubRepositoryUrl(repository.full_name)}
-          aria-label={`Open ${repository.full_name} on GitHub`}
-          className="font-medium break-all"
-        >
-          {repository.full_name}
-        </ExternalLink>
+        <div className="flex flex-wrap items-center gap-2">
+          <ExternalLink
+            href={githubRepositoryUrl(repository.full_name)}
+            aria-label={`Open ${repository.full_name} on GitHub`}
+            title={repository.full_name}
+            className="font-medium break-all"
+          >
+            {repository.name}
+          </ExternalLink>
+          {repository.private && <Badge variant="secondary">Private</Badge>}
+          {repository.fork && <Badge variant="secondary">Fork</Badge>}
+          {repository.archived && <Badge variant="secondary">Archived</Badge>}
+        </div>
         {repository.description && (
           <p className="line-clamp-2 text-muted-foreground">{repository.description}</p>
         )}

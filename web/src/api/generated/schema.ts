@@ -1888,6 +1888,9 @@ export interface components {
                 occurred_at: string;
                 /** Format: int64 */
                 actor_user_id: number | null;
+                actor_login: string | null;
+                /** Format: int64 */
+                actor_github_id: number | null;
                 action: string;
                 target: string | null;
                 metadata: {
@@ -1983,7 +1986,7 @@ export interface components {
                 /** Format: date-time */
                 end?: string;
                 /** @enum {string} */
-                preset?: "today" | "this_week" | "this_month" | "last7_days" | "last30_days";
+                preset?: "today" | "this_week" | "this_month" | "last7_days" | "last30_days" | "last90_days" | "last365_days";
                 /** Format: date-time */
                 as_of?: string;
             };

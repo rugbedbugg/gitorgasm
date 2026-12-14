@@ -28,6 +28,10 @@ const (
 	sourceNone         = "none"
 )
 
+// reportRetention is how long a requested public report stays servable. An older report reads as
+// absent, so an organization that uninstalled never falls back to stale pre-install numbers.
+const reportRetention = 30 * 24 * time.Hour
+
 const (
 	statementTimeout = 10 * time.Second
 	reportFreshFor   = 24 * time.Hour
@@ -111,6 +115,9 @@ func (h *Handler) lookup(ctx context.Context, login string) (subject, error) {
 	}
 	if err != nil {
 		return subject{}, err
+	}
+	if time.Since(report.RequestedAt) > reportRetention {
+		return subject{Source: sourceNone, Login: login}, nil
 	}
 	return subject{Source: sourceReport, Login: report.Login, Report: &report}, nil
 }

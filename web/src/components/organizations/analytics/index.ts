@@ -1,6 +1,7 @@
 export { eventTotal } from './model/event-total';
 export { AnalyticsView } from './analytics-view';
 export { overviewQueryOptions } from './data/overview-query';
+export { ZERO_COUNTS } from './data/empty-window';
 export type { Overview } from './data/types';
 export { useOverview } from './data/use-overview';
 export { PeriodLabel } from './display/period-label';

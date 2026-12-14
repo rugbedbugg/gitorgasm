@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import { routes } from '@/lib/routes';
 
+import { useCrumbTitle } from './crumb-title';
 import { activeSection, isContributorPath, SECTION_LABELS } from './nav-items';
 import { useOrgMode } from './org-mode';
 import type { OrgMode } from './types';
@@ -23,7 +24,12 @@ interface Crumb {
   href: string;
 }
 
-function trail(pathname: string, login: string | null, mode: OrgMode): Crumb[] {
+function trail(
+  pathname: string,
+  login: string | null,
+  mode: OrgMode,
+  title: string | null
+): Crumb[] {
   // A public visitor has no organization list to go back to.
   const items: Crumb[] =
     mode === 'public' ? [] : [{ label: 'Organizations', href: routes.organizations }];
@@ -32,13 +38,13 @@ function trail(pathname: string, login: string | null, mode: OrgMode): Crumb[] {
   const section = activeSection(pathname, login);
   items.push({ label: login, href: links.overview });
   items.push({ label: SECTION_LABELS[section], href: links[section] });
-  if (isContributorPath(pathname)) items.push({ label: 'Contributor', href: pathname });
+  if (isContributorPath(pathname)) items.push({ label: title ?? 'Contributor', href: pathname });
   return items;
 }
 
 export function Crumbs({ login }: { login: string | null }) {
   const pathname = usePathname();
-  const items = trail(pathname, login, useOrgMode());
+  const items = trail(pathname, login, useOrgMode(), useCrumbTitle());
 
   return (
     <Breadcrumb className="min-w-0">

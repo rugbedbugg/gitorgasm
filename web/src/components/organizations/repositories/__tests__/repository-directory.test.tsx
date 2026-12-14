@@ -91,7 +91,7 @@ describe('RepositoryDirectory search', () => {
     const pending = Promise.withResolvers<unknown>();
     const spy = mockRepositories(params => (params.q ? pending.promise : page(['alpha'])));
     const { user } = setup();
-    await screen.findByText('acme/alpha');
+    await screen.findByText('alpha');
 
     const input = screen.getByRole('searchbox', { name: 'Search repositories' });
     await user.type(input, 'abcde');
@@ -104,12 +104,12 @@ describe('RepositoryDirectory search', () => {
     await act(() => vi.advanceTimersByTimeAsync(150));
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     expect(spy.mock.calls[1]?.[0].params).toMatchObject({ q: 'abcde' });
-    expect(screen.getByText('acme/alpha')).toBeInTheDocument();
+    expect(screen.getByText('alpha')).toBeInTheDocument();
     expect(input).toHaveFocus();
 
     await act(async () => pending.resolve(page(['abcdef'])));
-    await screen.findByText('acme/abcdef');
-    expect(screen.queryByText('acme/alpha')).not.toBeInTheDocument();
+    await screen.findByText('abcdef');
+    expect(screen.queryByText('alpha')).not.toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Search progress' })).toBeEmptyDOMElement();
   });
 
@@ -122,7 +122,7 @@ describe('RepositoryDirectory search', () => {
     const { user } = setup();
     await user.click(await screen.findByRole('button', { name: 'Next page' }));
     await act(() => vi.advanceTimersByTimeAsync(100));
-    await screen.findByText('acme/bravo');
+    await screen.findByText('bravo');
     expect(spy.mock.calls.some(([config]) => (config.params as Params).page === 2)).toBe(true);
 
     const input = screen.getByRole('searchbox', { name: 'Search repositories' });
@@ -132,16 +132,16 @@ describe('RepositoryDirectory search', () => {
       expect(sentParams(spy)).toContainEqual(expect.objectContaining({ q: 'z', page: 1 }))
     );
     // The previous page stays visible while the new search loads.
-    expect(screen.getByText('acme/bravo')).toBeInTheDocument();
+    expect(screen.getByText('bravo')).toBeInTheDocument();
 
     await act(async () => pending.resolve(page(['zulu'])));
-    await screen.findByText('acme/zulu');
+    await screen.findByText('zulu');
   });
 
   it('describes the committed search when nothing matches', async () => {
     mockRepositories(params => (params.q ? page([]) : page(['alpha'])));
     const { user } = setup();
-    await screen.findByText('acme/alpha');
+    await screen.findByText('alpha');
     await user.type(screen.getByRole('searchbox', { name: 'Search repositories' }), 'nope');
     expect(screen.queryByText('No repositories match')).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(300));
@@ -151,7 +151,7 @@ describe('RepositoryDirectory search', () => {
   it('prefetches the next page and sends page params', async () => {
     const spy = mockRepositories(params => page(['alpha'], params.page, 3));
     setup();
-    await screen.findByText('acme/alpha');
+    await screen.findByText('alpha');
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     expect(spy.mock.calls[0]?.[0].params).toEqual({ page: 1, per_page: 25 });
     expect(spy.mock.calls[1]?.[0].params).toEqual({ page: 2, per_page: 25 });
@@ -232,10 +232,25 @@ describe('RepositoryDirectory search', () => {
     expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-12-01T00:00:00.000Z');
   });
 
+  it('names repositories without the owner and marks private, fork and archived ones', async () => {
+    mockRepositories(() => ({
+      ...page(['alpha', 'bravo']),
+      data: [{ ...repository('alpha'), private: true, archived: true }, repository('bravo')],
+    }));
+    setup();
+    const link = await screen.findByRole('link', { name: 'Open acme/alpha on GitHub' });
+    expect(link).toHaveTextContent('alpha');
+    expect(link).not.toHaveTextContent('acme/');
+    expect(link).toHaveAttribute('title', 'acme/alpha');
+    expect(screen.getAllByText('Private')).toHaveLength(1);
+    expect(screen.getAllByText('Archived')).toHaveLength(1);
+    expect(screen.queryByText('Fork')).not.toBeInTheDocument();
+  });
+
   it('resets immediately and cancels the pending commit', async () => {
     const spy = mockRepositories(() => page(['alpha']));
     const { user } = setup();
-    await screen.findByText('acme/alpha');
+    await screen.findByText('alpha');
     const input = screen.getByRole('searchbox', { name: 'Search repositories' });
     await user.type(input, 'abc');
     await user.click(screen.getByRole('button', { name: 'Clear search' }));
@@ -248,7 +263,7 @@ describe('RepositoryDirectory search', () => {
   it('cancels the pending commit on unmount', async () => {
     const spy = mockRepositories(() => page(['alpha']));
     const { user, unmount } = setup();
-    await screen.findByText('acme/alpha');
+    await screen.findByText('alpha');
     await user.type(screen.getByRole('searchbox', { name: 'Search repositories' }), 'abc');
     unmount();
     await act(() => vi.advanceTimersByTimeAsync(1_000));
@@ -259,12 +274,12 @@ describe('RepositoryDirectory search', () => {
     const pending = Promise.withResolvers<unknown>();
     mockRepositories((_params, login) => (login === 'other' ? pending.promise : page(['alpha'])));
     const { rerender } = setup('acme');
-    await screen.findByText('acme/alpha');
+    await screen.findByText('alpha');
     rerender('other');
-    expect(screen.queryByText('acme/alpha')).not.toBeInTheDocument();
+    expect(screen.queryByText('alpha')).not.toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
     await act(async () => pending.resolve(page(['gamma'])));
-    await screen.findByText('acme/gamma');
+    await screen.findByText('gamma');
   });
 
   it('hides rows and offers recovery when the query fails', async () => {
