@@ -36,6 +36,16 @@ Run `pnpm install` at the repository root once. It installs husky hooks. The roo
 
 `make fmt` formats everything. `make lint` and each CI language job check the same rules.
 
+## Releases
+
+`CHANGELOG.md` follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). The release notes come from it, and Gitorgasm sends each release's notes to every user as a release-note notification.
+
+1. In each user-visible pull request, add an entry under `## [Unreleased]`. Use `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed` or `### Security`, in that order. Write each entry as a `- ` bullet for the people who use the app.
+2. To release, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`. Add a new empty `## [Unreleased]` above it. Add a link reference for the version at the end of the file. Merge this change to `main`.
+3. Push the tag `vX.Y.Z` on that `main` commit. `.github/workflows/release.yml` publishes the release with the matching section as its notes. A tag that is not on `main`, or that has no matching section, publishes nothing. A `vX.Y.Z-suffix` tag publishes a prerelease, and the app does not announce prereleases.
+
+Do not create releases in the GitHub web interface: they skip the format check. Run `pnpm run test:changelog` to check the file locally. CI runs the same check when `CHANGELOG.md` or `scripts/` changes.
+
 ## Local setup
 
 See the quick start in [README.md](README.md). Tests need Docker: `make test` starts PostgreSQL on `127.0.0.1:55432`. Each Go test creates and drops its own database.

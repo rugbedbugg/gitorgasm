@@ -5,7 +5,8 @@
   "packageManager": "pnpm@11.28.6",
   "scripts": {
     "prepare": "husky",
-    "test:hooks": "node --test .husky/*.test.mjs"
+    "test:hooks": "node --test .husky/*.test.mjs",
+    "test:changelog": "node --test scripts/changelog.test.mjs && node scripts/changelog.mjs check"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",

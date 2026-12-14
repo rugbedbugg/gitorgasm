@@ -124,6 +124,15 @@ func TestDigestJobUsesSingularCountsAndSkipsQuietWeeks(t *testing.T) {
 	}
 }
 
+func TestReleaseNotesFromTheChangelogReadAsPlainText(t *testing.T) {
+	notes := "### Added\n\n- Install Gitorgasm as an app.\n  Pages work **offline**.\n\n" +
+		"### Fixed\n\n- The [bell](https://example.com) count after `Mark all as read`.\n"
+	want := "Added: Install Gitorgasm as an app. Pages work offline. Fixed: The bell count after Mark all as read."
+	if got := plainNotes(notes); got != want {
+		t.Fatalf("plainNotes =\n%q\nwant\n%q", got, want)
+	}
+}
+
 func TestNewReleasesAnnouncesOnlyTheNewestOnFirstRunAndOldestFirstAfter(t *testing.T) {
 	at := func(day int) *time.Time {
 		v := time.Date(2026, 1, day, 0, 0, 0, 0, time.UTC)

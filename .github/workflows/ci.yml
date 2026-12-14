@@ -76,6 +76,8 @@ jobs:
               - tests/development-reset/reset.test.mjs
             tooling:
               - .github/workflows/ci.yml
+              - .github/workflows/release.yml
+              - CHANGELOG.md
               - Makefile
               - scripts/**
               - tests/development-reset/**
@@ -152,6 +154,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm audit
       - run: pnpm run test:hooks
+      # A tag publishes only a well-formed CHANGELOG.md section, so a broken file fails here first.
+      - run: pnpm run test:changelog
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: core/go.mod

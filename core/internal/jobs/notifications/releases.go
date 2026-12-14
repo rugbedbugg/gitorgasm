@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -83,6 +84,32 @@ func newReleases(all []models.Release, stored bool, newestAt time.Time) []models
 	return out
 }
 
+var (
+	markdownHeading = regexp.MustCompile(`^#{1,6}\s+(.+)$`)
+	markdownBullet  = regexp.MustCompile(`^[-*+]\s+`)
+	markdownLink    = regexp.MustCompile(`\[([^\]]+)\]\([^)]+\)`)
+)
+
+// plainNotes flattens CHANGELOG.md release notes ("### Added" then "- " bullets) into one line of
+// text a push notification can show: "Added: First entry. Second entry."
+func plainNotes(md string) string {
+	parts := make([]string, 0, 8)
+	for line := range strings.SplitSeq(md, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		if m := markdownHeading.FindStringSubmatch(line); m != nil {
+			line = m[1] + ":"
+		}
+		line = markdownBullet.ReplaceAllString(line, "")
+		line = markdownLink.ReplaceAllString(line, "$1")
+		line = strings.NewReplacer("**", "", "__", "", "`", "").Replace(line)
+		parts = append(parts, line)
+	}
+	return strings.Join(strings.Fields(strings.Join(parts, " ")), " ")
+}
+
 func releaseAnnouncement(r models.Release) storenotifications.Announcement {
 	title := r.TagName
 	if r.Name != nil && strings.TrimSpace(*r.Name) != "" {
@@ -90,7 +117,7 @@ func releaseAnnouncement(r models.Release) storenotifications.Announcement {
 	}
 	body := ""
 	if r.Body != nil {
-		body = strings.Join(strings.Fields(*r.Body), " ")
+		body = plainNotes(*r.Body)
 	}
 	if body == "" {
 		body = "Release " + r.TagName + " is out."
