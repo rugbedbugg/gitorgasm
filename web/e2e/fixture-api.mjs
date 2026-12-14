@@ -365,10 +365,12 @@ function route(req, url, body) {
   const { pathname } = url;
   if (pathname.startsWith('/v1/notifications')) return notificationRoute(req, pathname);
   if (pathname === '/v1/me') {
+    // A browser context may sign in as someone else through this cookie; parallel specs keep octocat.
+    const other = /(?:^|;\s*)fixture_user=(\d+)/.exec(req.headers.cookie ?? '')?.[1];
     return {
-      github_id: 1,
-      login: 'octocat',
-      name: 'Octo Cat',
+      github_id: other ? Number(other) : 1,
+      login: other ? `user-${other}` : 'octocat',
+      name: other ? null : 'Octo Cat',
       avatar_url: null,
     };
   }
