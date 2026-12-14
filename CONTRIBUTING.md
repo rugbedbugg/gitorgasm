@@ -44,7 +44,7 @@ Run `pnpm install` at the repository root once. It installs husky hooks. The roo
 2. To release, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`. Add a new empty `## [Unreleased]` above it. Add a link reference for the version at the end of the file. Merge this change to `main`.
 3. Push the tag `vX.Y.Z` on that `main` commit. `.github/workflows/release.yml` publishes the release with the matching section as its notes. A tag that is not on `main`, or that has no matching section, publishes nothing. A `vX.Y.Z-suffix` tag publishes a prerelease, and the app does not announce prereleases.
 
-Do not create releases in the GitHub web interface: they skip the format check. Run `pnpm run test:changelog` to check the file locally. CI runs the same check when `CHANGELOG.md` or `scripts/` changes.
+Only the repository owner releases. The `owner-only tags` ruleset lets only the admin role create, move or delete any tag, so collaborators cannot push a version tag or start a release on a new tag. Do not create releases in the GitHub web interface: they skip the format check. Run `pnpm run test:changelog` to check the file locally. CI runs the same check when `CHANGELOG.md` or `scripts/` changes.
 
 ## Local setup
 
