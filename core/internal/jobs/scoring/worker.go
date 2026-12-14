@@ -11,6 +11,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/internal/execution"
+	notifyjobs "github.com/upayanmazumder/gitorgasm/core/internal/jobs/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/queue"
 	"github.com/upayanmazumder/gitorgasm/core/internal/scorer"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store"
@@ -104,7 +105,15 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[queue.ScoreOrganizatio
 		if err := scores.StoreWorkerPublicSnapshot(ctx, tx, id, generation, dataAsOf, public); err != nil {
 			return err
 		}
-		return scores.StoreWorkerSnapshot(ctx, tx, id, generation, "default", result, true)
+		if err := scores.StoreWorkerSnapshot(ctx, tx, id, generation, "default", result, true); err != nil {
+			return err
+		}
+		client, err := execution.InsertClient(ctx, w.Pool)
+		if err != nil {
+			return err
+		}
+		_, err = client.InsertTx(ctx, tx, notifyjobs.ScoresReady(id, login, generation), nil)
+		return err
 	})
 	if errors.Is(err, scores.ErrStaleGeneration) {
 		return w.ensureCurrent(ctx, id)

@@ -57,6 +57,17 @@ type AdministrationTarget struct {
 	ResultSlug      *string
 }
 
+type Announcement struct {
+	ID          int64
+	Kind        string
+	Key         string
+	Title       string
+	Body        string
+	Url         string
+	PublishedAt time.Time
+	CreatedAt   time.Time
+}
+
 type AuditEvent struct {
 	ID             int64
 	OccurredAt     time.Time
@@ -182,6 +193,28 @@ type InstallationRequestBudget struct {
 	RetryUntil     *time.Time
 }
 
+type Notification struct {
+	ID             int64
+	UserID         int64
+	InstallationID *int64
+	Category       string
+	Title          string
+	Body           string
+	Url            string
+	DedupeKey      string
+	CreatedAt      time.Time
+	ReadAt         *time.Time
+}
+
+type NotificationPreference struct {
+	UserID         int64
+	InstallationID *int64
+	Category       string
+	Push           bool
+	Inbox          bool
+	UpdatedAt      time.Time
+}
+
 type OrganizationInvitation struct {
 	InstallationID int64
 	GithubID       int64
@@ -238,6 +271,18 @@ type PublicReport struct {
 	Overview     json.RawMessage
 	Repositories json.RawMessage
 	Scoreboards  json.RawMessage
+}
+
+type PushSubscription struct {
+	Endpoint   string
+	UserID     int64
+	P256dh     string
+	Auth       string
+	UserAgent  *string
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	LastSentAt *time.Time
+	Failures   int32
 }
 
 type Repository struct {

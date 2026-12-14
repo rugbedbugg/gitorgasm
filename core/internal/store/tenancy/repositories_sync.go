@@ -17,6 +17,8 @@ import (
 type RepositorySyncDelta struct {
 	ScoreAffected bool
 	PublicExposed bool
+	Added         int64 // repositories that were not live in this installation before the pass
+	Removed       int64 // repositories the pass tombstoned
 }
 
 // MetadataScoreUpdate describes a scoring generation bumped by repository metadata changes.
@@ -86,11 +88,13 @@ func SyncRepositoriesPage(ctx context.Context, q store.DBTX, installationID int6
 			RETURNING github_id, full_name, private
 		)
 		SELECT COALESCE(bool_or(e.full_name IS DISTINCT FROM u.full_name OR e.private IS DISTINCT FROM u.private OR e.deleted_at IS NOT NULL), false),
-		       COALESCE(bool_or(NOT e.private AND e.deleted_at IS NULL AND u.private), false)
+		       COALESCE(bool_or(NOT e.private AND e.deleted_at IS NULL AND u.private), false),
+		       (SELECT count(*) FROM upserted n
+		         WHERE NOT EXISTS (SELECT FROM existing x WHERE x.github_id = n.github_id AND x.deleted_at IS NULL))::bigint
 		FROM upserted u
 		JOIN existing e ON e.github_id = u.github_id`,
 		installationID, syncedAt, ids, owners, names, fulls, descs, priv, fork, arch, vis, branches, langs, stars,
-		pushed, updated, sizes, created).Scan(&delta.ScoreAffected, &delta.PublicExposed)
+		pushed, updated, sizes, created).Scan(&delta.ScoreAffected, &delta.PublicExposed, &delta.Added)
 	return delta, err
 }
 
@@ -128,7 +132,7 @@ func TombstoneUnseenRepositoriesWithDelta(ctx context.Context, q store.DBTX, ins
 	if err != nil {
 		return RepositorySyncDelta{}, err
 	}
-	return RepositorySyncDelta{ScoreAffected: row.Total > 0, PublicExposed: row.PublicDeleted}, nil
+	return RepositorySyncDelta{ScoreAffected: row.Total > 0, PublicExposed: row.PublicDeleted, Removed: row.Total}, nil
 }
 
 // InvalidateMetadataSnapshots bumps the scoring generation when score-visible metadata changed or a

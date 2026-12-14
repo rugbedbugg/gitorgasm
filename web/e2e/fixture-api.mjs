@@ -153,6 +153,50 @@ class Reply {
   }
 }
 
+const CATEGORIES = [
+  'product_update',
+  'release_note',
+  'org_sync_failed',
+  'org_scores_ready',
+  'org_access_changed',
+  'org_repositories_changed',
+  'org_weekly_digest',
+];
+const notifications = [1, 2, 3].map(id => ({
+  id,
+  category: 'org_scores_ready',
+  organization: 'acme',
+  title: `New scores for acme ${id}`,
+  body: 'Contributor, repository and team scores are up to date.',
+  url: '/organizations/acme/scores',
+  created_at: DATA_AS_OF,
+  read_at: null,
+}));
+const preferences = {
+  push_supported: false,
+  defaults: CATEGORIES.map(category => ({ category, push: true, inbox: true })),
+  organizations: [],
+};
+
+function notificationRoute(req, pathname) {
+  if (pathname === '/v1/notifications') {
+    const unread = notifications.filter(n => n.read_at === null).length;
+    return {
+      data: notifications,
+      page: { page: 1, per_page: 10, total_items: notifications.length, total_pages: 1 },
+      unread_count: unread,
+    };
+  }
+  if (pathname === '/v1/notifications/preferences') return preferences;
+  if (pathname === '/v1/notifications/push-key') {
+    return new Reply(503, {
+      error: { code: 'push_not_configured', message: 'off', request_id: 'e2e' },
+    });
+  }
+  if (req.method === 'POST') return new Reply(204, undefined);
+  return undefined;
+}
+
 // Public data: globex has a finished report, initech has none until one is requested.
 const GLOBEX_PERIOD = { start: '2026-11-04T00:00:00Z', end: DATA_AS_OF };
 const SORTERS = {
@@ -319,6 +363,7 @@ function publicRoute(req, login, rest, url) {
 
 function route(req, url, body) {
   const { pathname } = url;
+  if (pathname.startsWith('/v1/notifications')) return notificationRoute(req, pathname);
   if (pathname === '/v1/me') {
     return {
       github_id: 1,

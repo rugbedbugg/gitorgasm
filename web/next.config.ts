@@ -12,6 +12,8 @@ const contentSecurityPolicy = [
   "img-src 'self' blob: data: https://avatars.githubusercontent.com",
   "font-src 'self'",
   "connect-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -35,7 +37,17 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   poweredByHeader: false,
   async headers() {
-    return [{ source: '/((?!api/).*)', headers: securityHeaders }];
+    return [
+      { source: '/((?!api/).*)', headers: securityHeaders },
+      {
+        // Browsers must see a new worker at once; the scope covers every route.
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+    ];
   },
   // Keep API requests on the browser origin for session authentication.
   async rewrites() {

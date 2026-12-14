@@ -12,6 +12,7 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/github"
 	"github.com/upayanmazumder/gitorgasm/core/internal/github/models"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/internal/execution"
+	notifyjobs "github.com/upayanmazumder/gitorgasm/core/internal/jobs/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/queue"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/tenancy"
 )
@@ -41,7 +42,9 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[queue.SyncInstallation
 				return err
 			}
 		}
-		return w.sync(ctx, conn, job.Args.InstallationID)
+		// Direct calls without a River row (tests, recovery paths) count as non-final attempts.
+		lastAttempt := job.JobRow != nil && job.Attempt >= job.MaxAttempts
+		return w.sync(ctx, conn, job.Args.InstallationID, lastAttempt)
 	})
 }
 
@@ -61,7 +64,9 @@ func (w *Worker) refreshCovered(ctx context.Context, conn *pgxpool.Conn, id int6
 	return covered, err
 }
 
-func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64) (result error) {
+// sync runs one pass. lastAttempt lets a transient failure notify members only when River will not
+// retry it.
+func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64, lastAttempt bool) (result error) {
 	started := time.Now().UTC()
 	if w.Now != nil {
 		started = w.Now().UTC()
@@ -83,7 +88,19 @@ func (w *Worker) sync(ctx context.Context, conn *pgxpool.Conn, id int64) (result
 		finishCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		result = errors.Join(result, execution.WithWorkerConn(finishCtx, conn, id, func(tx pgx.Tx) error {
-			return tenancy.SyncFinished(finishCtx, tx, id, seen, code)
+			if err := tenancy.SyncFinished(finishCtx, tx, id, seen, code); err != nil {
+				return err
+			}
+			if !notifyjobs.SyncFailureFinal(code, lastAttempt) {
+				return nil
+			}
+			client, err := execution.InsertClient(finishCtx, w.Pool)
+			if err != nil {
+				return err
+			}
+			return notifyjobs.Enqueue(finishCtx, tx, client, id, func(login string) (queue.NotifyInstallation, bool) {
+				return notifyjobs.SyncFailed(id, login, code, started), true
+			})
 		}))
 	}()
 	inst, err := w.GitHub.GetInstallation(ctx, id)

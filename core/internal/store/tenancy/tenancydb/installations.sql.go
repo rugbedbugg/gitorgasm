@@ -114,6 +114,20 @@ func (q *Queries) GetPublicInstallation(ctx context.Context, db DBTX, login stri
 	return i, err
 }
 
+const getWorkerAccountLogin = `-- name: GetWorkerAccountLogin :one
+SELECT a.login FROM installations i
+JOIN accounts a ON a.github_id = i.account_id
+WHERE i.github_id = $1::bigint
+`
+
+// Unlike GetWorkerInstallationLogin, a suspended or deleted installation keeps its login here.
+func (q *Queries) GetWorkerAccountLogin(ctx context.Context, db DBTX, installationID int64) (string, error) {
+	row := db.QueryRow(ctx, getWorkerAccountLogin, installationID)
+	var login string
+	err := row.Scan(&login)
+	return login, err
+}
+
 const getWorkerInstallationLogin = `-- name: GetWorkerInstallationLogin :one
 SELECT a.login FROM installations i
 JOIN accounts a ON a.github_id = i.account_id

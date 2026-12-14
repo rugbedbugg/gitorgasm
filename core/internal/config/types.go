@@ -22,6 +22,13 @@ type GitHub struct {
 	RequestTimeout time.Duration
 }
 
+// VAPID holds the Web Push application server keys (RFC 8292).
+type VAPID struct {
+	PublicKey  string // base64url, uncompressed P-256 point, 65 bytes
+	PrivateKey string // base64url, 32-byte scalar
+	Subject    string // mailto: or https: URL
+}
+
 // Config is the full validated configuration.
 type Config struct {
 	Env                string
@@ -47,6 +54,9 @@ type Config struct {
 	ScoringBin         string  // Rust score binary run by the api and worker
 	GitHub             *GitHub // nil when the integration is not configured
 	GitHubPublicToken  string  // fine-grained PAT with read-only public access; empty disables public reports
+	VAPID              *VAPID  // nil when Web Push is off; the inbox still works
+	AdminGitHubIDs     []int64 // GitHub user ids that may publish announcements
+	ReleaseRepository  string  // owner/repo whose GitHub Releases become release notes
 
 	TrustForwardedClientIP bool // leftmost X-Forwarded-For is the visitor; set only when every proxy in front of the API overwrites it
 }

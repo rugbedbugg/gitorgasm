@@ -46,6 +46,8 @@ export function useOrganizationAuthorization() {
       client.removeQueries({ predicate: query => query.queryKey[0] !== 'session' });
       client.getMutationCache().clear();
       client.setQueryData(sessionKeys.all(), null);
+      // The service worker keeps saved pages and API data; the next person on this device sees none.
+      navigator.serviceWorker?.controller?.postMessage({ type: 'clear-data' });
     },
   });
   const expired = isApiError(organizations.error) && organizations.error.status === 401;

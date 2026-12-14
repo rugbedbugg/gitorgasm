@@ -63,3 +63,25 @@ func work(t *testing.T, w *sync.Worker) error {
 	t.Helper()
 	return w.Work(t.Context(), &river.Job[queue.SyncInstallation]{Args: queue.SyncInstallation{InstallationID: instID}})
 }
+
+// notifyJobs returns the dedupe key and body of every queued notify_installation job of category.
+func notifyJobs(t *testing.T, pool *pgxpool.Pool, category string) map[string]string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `SELECT args->>'dedupe_key', args->>'body' FROM river_job
+		WHERE kind = 'notify_installation' AND args->>'category' = $1 AND (args->>'installation_id')::bigint = $2`, category, instID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string]string{}
+	for rows.Next() {
+		var key, body string
+		if err := rows.Scan(&key, &body); err != nil {
+			t.Fatal(err)
+		}
+		out[key] = body
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}

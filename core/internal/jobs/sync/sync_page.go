@@ -25,6 +25,7 @@ func (w *Worker) persistPage(ctx context.Context, conn *pgxpool.Conn, id int64, 
 		}
 		delta.ScoreAffected = delta.ScoreAffected || pageDelta.ScoreAffected
 		delta.PublicExposed = delta.PublicExposed || pageDelta.PublicExposed
+		delta.Added += pageDelta.Added
 		if !pageDelta.PublicExposed {
 			return nil
 		}

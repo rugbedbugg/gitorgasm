@@ -95,6 +95,24 @@ paths:
     $ref: './paths/public.yaml#/~1v1~1public~1organizations~1{login}~1scores'
   /v1/public/organizations/{login}/repositories:
     $ref: './paths/public.yaml#/~1v1~1public~1organizations~1{login}~1repositories'
+  /v1/notifications:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications'
+  /v1/notifications/{id}/read:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications~1{id}~1read'
+  /v1/notifications/read-all:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications~1read-all'
+  /v1/notifications/preferences:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications~1preferences'
+  /v1/notifications/push-key:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications~1push-key'
+  /v1/notifications/subscriptions:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications~1subscriptions'
+  /v1/notifications/subscriptions/remove:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications~1subscriptions~1remove'
+  /v1/notifications/test:
+    $ref: './paths/notifications.yaml#/~1v1~1notifications~1test'
+  /v1/announcements:
+    $ref: './paths/notifications.yaml#/~1v1~1announcements'
 components:
   parameters:
     PublicLogin: { $ref: './components/public.yaml#/parameters/PublicLogin' }
@@ -109,6 +127,7 @@ components:
     AdministrationOperationID: { $ref: './components/administration.yaml#/parameters/AdministrationOperationID' }
     AdministrationIdempotencyKey: { $ref: './components/administration.yaml#/parameters/AdministrationIdempotencyKey' }
     FrontendOrigin: { $ref: './components/administration.yaml#/parameters/FrontendOrigin' }
+    NotificationID: { $ref: './components/notifications.yaml#/parameters/NotificationID' }
   securitySchemes:
     session:
       type: apiKey
@@ -170,3 +189,16 @@ components:
     ContributorRepositoryAnalytics: { $ref: './components/analytics.yaml#/schemas/ContributorRepositoryAnalytics' }
     ContributorAnalytics: { $ref: './components/analytics.yaml#/schemas/ContributorAnalytics' }
     ContributorHeatmap: { $ref: './components/analytics.yaml#/schemas/ContributorHeatmap' }
+    NotificationCategory: { $ref: './components/notifications.yaml#/schemas/NotificationCategory' }
+    Notification: { $ref: './components/notifications.yaml#/schemas/Notification' }
+    NotificationPage: { $ref: './components/notifications.yaml#/schemas/NotificationPage' }
+    CategoryPreference: { $ref: './components/notifications.yaml#/schemas/CategoryPreference' }
+    OrganizationPreference: { $ref: './components/notifications.yaml#/schemas/OrganizationPreference' }
+    NotificationPreferences: { $ref: './components/notifications.yaml#/schemas/NotificationPreferences' }
+    OrganizationPreferenceInput: { $ref: './components/notifications.yaml#/schemas/OrganizationPreferenceInput' }
+    NotificationPreferencesInput: { $ref: './components/notifications.yaml#/schemas/NotificationPreferencesInput' }
+    PushKey: { $ref: './components/notifications.yaml#/schemas/PushKey' }
+    PushSubscriptionKeys: { $ref: './components/notifications.yaml#/schemas/PushSubscriptionKeys' }
+    PushSubscriptionInput: { $ref: './components/notifications.yaml#/schemas/PushSubscriptionInput' }
+    PushUnsubscribeInput: { $ref: './components/notifications.yaml#/schemas/PushUnsubscribeInput' }
+    AnnouncementInput: { $ref: './components/notifications.yaml#/schemas/AnnouncementInput' }

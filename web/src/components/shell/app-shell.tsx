@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 
+import { OfflineBanner } from '@/components/pwa';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 
 import { AppSidebar } from './app-sidebar';
@@ -31,6 +32,7 @@ export function AppShell({ defaultOpen, mode, children }: Props) {
           <SidebarInset>
             <TopBar />
             <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+              <OfflineBanner />
               {children}
             </main>
           </SidebarInset>

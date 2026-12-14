@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -44,6 +45,16 @@ func TestSyncMirrorsRepositoriesAndTombstonesRemoved(t *testing.T) {
 	if seen != 3 || lastErr != nil {
 		t.Fatalf("sync_state seen=%d err=%v", seen, lastErr)
 	}
+	// "removed" was already known, so this is not a first sync: members hear about the change.
+	if got := notifyJobs(t, pool, "org_repositories_changed"); len(got) != 1 {
+		t.Fatalf("repository change notifications = %v, want one", got)
+	} else {
+		for key, body := range got {
+			if !strings.HasPrefix(key, "repos:") || body != "3 repositories added, 1 removed." {
+				t.Fatalf("repository change notification %q: %q", key, body)
+			}
+		}
+	}
 
 	// A second run is idempotent and reuses the cached installation token.
 	if err := work(t, w); err != nil {
@@ -51,6 +62,9 @@ func TestSyncMirrorsRepositoriesAndTombstonesRemoved(t *testing.T) {
 	}
 	if got := activeRepos(t, pool); len(got) != 3 {
 		t.Fatalf("after second sync = %v", got)
+	}
+	if got := notifyJobs(t, pool, "org_repositories_changed"); len(got) != 1 {
+		t.Fatalf("an unchanged pass notified again: %v", got)
 	}
 	if n := f.tokenMints.Load(); n != 1 {
 		t.Fatalf("token mints = %d, want 1", n)
@@ -175,6 +189,16 @@ func TestSyncMarksUninstalledInstallationDeleted(t *testing.T) {
 	if grants != 0 || finished == nil || code == nil || *code != "installation_not_found" {
 		t.Fatalf("uninstall grants=%d finished=%v code=%v", grants, finished, code)
 	}
+	// A permanent failure notifies at once, keyed by code and day.
+	if got := notifyJobs(t, pool, "org_sync_failed"); len(got) != 1 {
+		t.Fatalf("sync failure notifications = %v, want one", got)
+	} else {
+		for key := range got {
+			if !strings.HasPrefix(key, "sync_failed:"+strconv.FormatInt(instID, 10)+":installation_not_found:") {
+				t.Fatalf("sync failure dedupe key = %q", key)
+			}
+		}
+	}
 }
 
 func TestSyncInitialFetchFailureFinishesAttemptAndPreservesSuccess(t *testing.T) {
@@ -205,6 +229,10 @@ func TestSyncInitialFetchFailureFinishesAttemptAndPreservesSuccess(t *testing.T)
 	}
 	if f.tokenMints.Load() != 0 {
 		t.Fatal("initial fetch failure continued into repository collection")
+	}
+	// A transient failure that River will retry does not notify yet.
+	if got := notifyJobs(t, pool, "org_sync_failed"); len(got) != 0 {
+		t.Fatalf("retryable failure notified: %v", got)
 	}
 }
 

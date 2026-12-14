@@ -7,11 +7,13 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/analytics"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/auth"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/middleware/admission"
+	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/organization"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/publicdata"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/response"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/scores"
 	"github.com/upayanmazumder/gitorgasm/core/internal/httpapi/webhook"
+	storenotifications "github.com/upayanmazumder/gitorgasm/core/internal/store/notifications"
 )
 
 func (s *Server) routes() *http.ServeMux {
@@ -37,6 +39,15 @@ func (s *Server) routes() *http.ServeMux {
 		Sources:          admission.NewWindowLimiter(publicdata.ReportSourceLimit, publicdata.ReportWindow, s.Now),
 		TrustForwardedIP: s.Cfg.TrustForwardedClientIP,
 		Log:              s.Log, Now: s.Now,
+	}
+
+	inbox := &notifications.Handler{
+		Pool: s.Pool, Jobs: s.Jobs, Notifications: storenotifications.NewSystem(s.SystemPool),
+		AdminGitHubIDs: s.Cfg.AdminGitHubIDs, Tests: admission.NewWindowLimiter(notifications.TestLimit, notifications.TestWindow, s.Now),
+		Log: s.Log, Now: s.Now,
+	}
+	if s.Cfg.VAPID != nil {
+		inbox.VAPIDPublicKey = s.Cfg.VAPID.PublicKey
 	}
 
 	mux := http.NewServeMux()
@@ -75,6 +86,17 @@ func (s *Server) routes() *http.ServeMux {
 	mux.HandleFunc("POST /v2/organizations/{login}/administration/operations/{id}/execute", sessions.RequireSession(administration.ExecutePlan))
 	mux.HandleFunc("POST /v2/organizations/{login}/administration/operations/{id}/cancel", sessions.RequireSession(administration.CancelOperation))
 	mux.HandleFunc("GET /v2/organizations/{login}/administration/operations/{id}/events", sessions.RequireSession(administration.Events))
+
+	mux.HandleFunc("GET /v1/notifications", sessions.RequireSession(inbox.List))
+	mux.HandleFunc("POST /v1/notifications/{id}/read", sessions.RequireSession(inbox.Read))
+	mux.HandleFunc("POST /v1/notifications/read-all", sessions.RequireSession(inbox.ReadAll))
+	mux.HandleFunc("GET /v1/notifications/preferences", sessions.RequireSession(inbox.Preferences))
+	mux.HandleFunc("PUT /v1/notifications/preferences", sessions.RequireSession(inbox.SavePreferences))
+	mux.HandleFunc("GET /v1/notifications/push-key", sessions.RequireSession(inbox.PushKey))
+	mux.HandleFunc("POST /v1/notifications/subscriptions", sessions.RequireSession(inbox.Subscribe))
+	mux.HandleFunc("POST /v1/notifications/subscriptions/remove", sessions.RequireSession(inbox.Unsubscribe))
+	mux.HandleFunc("POST /v1/notifications/test", sessions.RequireSession(inbox.Test))
+	mux.HandleFunc("POST /v1/announcements", sessions.RequireSession(inbox.Announce))
 
 	// Anonymous callers share a few database connections, so they cannot starve signed-in requests.
 	anonymous := admission.NewConcurrency(publicdata.MaxConcurrent)

@@ -14,9 +14,11 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/github"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs"
 	"github.com/upayanmazumder/gitorgasm/core/internal/obs"
+	"github.com/upayanmazumder/gitorgasm/core/internal/push"
 	"github.com/upayanmazumder/gitorgasm/core/internal/scorer"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/githubbudget"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/maintenance"
+	"github.com/upayanmazumder/gitorgasm/core/internal/store/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/webhooks"
 )
 
@@ -52,6 +54,12 @@ func runWorker(ctx context.Context, log *slog.Logger) error {
 		return err
 	}
 	maintenanceStore := maintenance.NewSystem(systemPool)
+	var sender *push.Sender
+	if cfg.VAPID != nil {
+		if sender, err = push.NewSender(cfg.VAPID, 10*time.Second); err != nil {
+			return err
+		}
+	}
 	keyring, err := cfg.NewKeyring()
 	if err != nil {
 		return err
@@ -72,6 +80,7 @@ func runWorker(ctx context.Context, log *slog.Logger) error {
 		Keyring: keyring, TokenRefreshSkew: cfg.TokenRefreshSkew,
 		Deliveries: webhooks.NewSystem(systemPool), Maintenance: maintenanceStore,
 		SoftStopTimeout: softStop, PublicToken: cfg.GitHubPublicToken,
+		Notifications: notifications.NewSystem(systemPool), Push: sender, ReleaseRepository: cfg.ReleaseRepository,
 	})
 	if err != nil {
 		return err

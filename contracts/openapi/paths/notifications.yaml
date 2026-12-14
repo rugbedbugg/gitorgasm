@@ -1,0 +1,169 @@
+/v1/notifications:
+  get:
+    summary: List the caller's notifications, newest first.
+    security: [{ session: [] }]
+    parameters:
+      - { $ref: '../components/common.yaml#/parameters/Page' }
+      - { $ref: '../components/common.yaml#/parameters/PerPage' }
+      - name: unread
+        in: query
+        schema: { type: boolean }
+        description: When true, only unread notifications. Other values than true and false return 400 invalid_query.
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '200':
+        description: One page of notifications and the unread total
+        content:
+          application/json:
+            schema: { $ref: '../components/notifications.yaml#/schemas/NotificationPage' }
+      '400': { $ref: '../components/common.yaml#/responses/Error' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/notifications/{id}/read:
+  post:
+    summary: Mark one notification read. Marking a read notification again changes nothing.
+    security: [{ session: [] }]
+    parameters:
+      - { $ref: '../components/notifications.yaml#/parameters/NotificationID' }
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '204': { description: Marked read }
+      '400': { $ref: '../components/common.yaml#/responses/Error' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+      '404': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/notifications/read-all:
+  post:
+    summary: Mark every notification of the caller read.
+    security: [{ session: [] }]
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '204': { description: Marked read }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/notifications/preferences:
+  get:
+    summary: Read the caller's notification preferences with built-in defaults filled in.
+    security: [{ session: [] }]
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '200':
+        description: Preferences
+        content:
+          application/json:
+            schema: { $ref: '../components/notifications.yaml#/schemas/NotificationPreferences' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+  put:
+    summary: Replace the caller's notification preferences.
+    description: |
+      The payload is the whole preference set. A category outside the enum, or a non-`org_*` category
+      inside an organization override, returns 400 `invalid_category`. An organization the caller
+      cannot access returns 404 `organization_not_found`.
+    security: [{ session: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/notifications.yaml#/schemas/NotificationPreferencesInput' }
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '200':
+        description: Saved preferences
+        content:
+          application/json:
+            schema: { $ref: '../components/notifications.yaml#/schemas/NotificationPreferences' }
+      '400': { $ref: '../components/common.yaml#/responses/Error' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+      '404': { $ref: '../components/common.yaml#/responses/Error' }
+      '413': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/notifications/push-key:
+  get:
+    summary: Read the VAPID public key a browser needs to subscribe to Web Push.
+    security: [{ session: [] }]
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '200':
+        description: Application server key
+        content:
+          application/json:
+            schema: { $ref: '../components/notifications.yaml#/schemas/PushKey' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+      '503': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/notifications/subscriptions:
+  post:
+    summary: Save this browser's push subscription for the caller.
+    description: |
+      Saving an endpoint again moves it to the caller and resets its failure count. The endpoint must
+      be an https URL on a browser push service (Google FCM, Mozilla, Windows, Apple). Any other
+      endpoint, or a malformed key, returns 400 `invalid_subscription`. 503 `push_not_configured`
+      when the server has no Web Push keys.
+    security: [{ session: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/notifications.yaml#/schemas/PushSubscriptionInput' }
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '204': { description: Saved }
+      '400': { $ref: '../components/common.yaml#/responses/Error' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+      '413': { $ref: '../components/common.yaml#/responses/Error' }
+      '503': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/notifications/subscriptions/remove:
+  post:
+    summary: Remove one of the caller's push subscriptions. An unknown endpoint changes nothing.
+    security: [{ session: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/notifications.yaml#/schemas/PushUnsubscribeInput' }
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '204': { description: Removed }
+      '400': { $ref: '../components/common.yaml#/responses/Error' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/notifications/test:
+  post:
+    summary: Queue a test notification to the caller's inbox and push subscriptions.
+    description: At most 3 per hour per user; over the limit returns 429 `too_many_test_notifications` with `Retry-After`.
+    security: [{ session: [] }]
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '202':
+        description: Queued
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [queued]
+              properties:
+                queued: { type: boolean }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+      '429': { $ref: '../components/common.yaml#/responses/Error' }
+      '503': { $ref: '../components/common.yaml#/responses/Error' }
+/v1/announcements:
+  post:
+    summary: Publish a product announcement to every user. Operators only; everyone else gets 404.
+    security: [{ session: [] }]
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema: { $ref: '../components/notifications.yaml#/schemas/AnnouncementInput' }
+    responses:
+      default: { $ref: '../components/common.yaml#/responses/Error' }
+      '202':
+        description: Stored and queued for delivery. A repeated key returns the stored id with duplicate true.
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [id, duplicate]
+              properties:
+                id: { type: integer, format: int64 }
+                duplicate: { type: boolean }
+      '400': { $ref: '../components/common.yaml#/responses/Error' }
+      '401': { $ref: '../components/common.yaml#/responses/Error' }
+      '404': { $ref: '../components/common.yaml#/responses/Error' }
+      '413': { $ref: '../components/common.yaml#/responses/Error' }

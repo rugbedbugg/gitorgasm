@@ -48,3 +48,12 @@ func (a TokenAPI) PublicMemberCount(ctx context.Context, org string, maxPages in
 	}
 	return count, false, nil
 }
+
+// Releases calls GET /repos/{owner}/{repo}/releases (repos/list-releases), newest first.
+// perPage is clamped to the documented 1-100 range.
+func (a TokenAPI) Releases(ctx context.Context, owner, repo string, perPage int) ([]models.Release, error) {
+	var out []models.Release
+	path := fmt.Sprintf("/repos/%s/%s/releases?per_page=%d", url.PathEscape(owner), url.PathEscape(repo), min(max(perPage, 1), 100))
+	_, err := a.GetPage(ctx, path, "repos/list-releases", &out)
+	return out, err
+}

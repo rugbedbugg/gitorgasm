@@ -21,6 +21,7 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/queue"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/maintenance"
+	"github.com/upayanmazumder/gitorgasm/core/internal/store/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/tenancy"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/webhooks"
 	"github.com/upayanmazumder/gitorgasm/core/internal/testdb"
@@ -83,9 +84,10 @@ func TestWorkerSignalShutdown(t *testing.T) {
 			gh := github.New(&config.GitHub{AppID: 42, PrivateKey: key, APIBaseURL: server.URL, RequestTimeout: 10 * time.Second})
 			client, err := jobs.NewWorkerClient(workerPool, gh, jobs.WorkerOptions{
 				Concurrency: 1, ReconcileEvery: time.Hour, SoftStopTimeout: tc.budget,
-				Logger:      slog.New(slog.DiscardHandler),
-				Deliveries:  webhooks.NewSystem(systemPool),
-				Maintenance: maintenance.NewSystem(systemPool),
+				Logger:        slog.New(slog.DiscardHandler),
+				Deliveries:    webhooks.NewSystem(systemPool),
+				Maintenance:   maintenance.NewSystem(systemPool),
+				Notifications: notifications.NewSystem(systemPool),
 			})
 			if err != nil {
 				t.Fatal(err)

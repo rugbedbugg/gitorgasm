@@ -24,6 +24,9 @@ GRANT INSERT, UPDATE ON public.sync_state, public.administration_operations,
 GRANT SELECT, INSERT ON public.audit_events TO gitorgasm_api;
 GRANT USAGE ON SEQUENCE public.audit_events_id_seq TO gitorgasm_api;
 GRANT SELECT, INSERT, UPDATE ON public.public_reports TO gitorgasm_api;
+GRANT SELECT, UPDATE ON public.notifications TO gitorgasm_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.notification_preferences,
+    public.push_subscriptions TO gitorgasm_api;
 
 GRANT SELECT ON public.users, public.sessions, public.accounts, public.installations,
     public.user_installations TO gitorgasm_worker;
@@ -55,6 +58,15 @@ GRANT SELECT, INSERT, UPDATE ON public.installation_request_budgets, public.inst
 GRANT INSERT ON public.audit_events TO gitorgasm_system;
 GRANT USAGE ON SEQUENCE public.users_id_seq, public.audit_events_id_seq TO gitorgasm_system;
 GRANT SELECT, DELETE ON public.public_reports TO gitorgasm_system;
+GRANT SELECT, INSERT, DELETE ON public.notifications TO gitorgasm_system;
+GRANT SELECT ON public.notification_preferences TO gitorgasm_system;
+GRANT SELECT, UPDATE, DELETE ON public.push_subscriptions TO gitorgasm_system;
+GRANT SELECT, INSERT ON public.announcements TO gitorgasm_system;
+GRANT USAGE ON SEQUENCE public.notifications_id_seq, public.announcements_id_seq TO gitorgasm_system;
+-- The weekly digest reads rollup counts.
+GRANT SELECT (installation_id, repository_id, day, kind, is_bot, event_count)
+    ON public.contribution_daily_rollups
+    TO gitorgasm_system;
 
 -- River's queue is deliberately outside tenant RLS; runtime roles may not migrate it.
 GRANT SELECT, INSERT, UPDATE ON public.river_job TO gitorgasm_api, gitorgasm_system;

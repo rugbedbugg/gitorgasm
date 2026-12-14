@@ -12,6 +12,7 @@ const pages = {
   access: '/organizations/acme/access',
   publicOverview: '/organizations/globex',
   publicScores: '/organizations/globex/scores',
+  notificationSettings: '/settings/notifications',
 };
 
 // Summarised so a failure names the rule and the node instead of dumping the whole report.

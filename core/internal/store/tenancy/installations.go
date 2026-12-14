@@ -126,6 +126,16 @@ func WorkerInstallationLogin(ctx context.Context, q store.DBTX, installationID i
 	return login, err
 }
 
+// WorkerAccountLogin returns the account login of an installation in any state. It requires an
+// installation-bound worker transaction.
+func WorkerAccountLogin(ctx context.Context, q store.DBTX, installationID int64) (string, error) {
+	login, err := queries.GetWorkerAccountLogin(ctx, q, installationID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", store.ErrNotFound
+	}
+	return login, err
+}
+
 // PublicInstallation identifies an active organization installation by login.
 type PublicInstallation struct {
 	InstallationID int64

@@ -153,6 +153,71 @@ type PurgePublicReports struct{}
 
 func (PurgePublicReports) Kind() string { return "purge_public_reports" }
 
+// NotifyInstallation delivers one organization event to every member of an installation.
+type NotifyInstallation struct {
+	InstallationID int64  `json:"installation_id"`
+	Category       string `json:"category"`
+	DedupeKey      string `json:"dedupe_key"`
+	Title          string `json:"title"`
+	Body           string `json:"body"`
+	URL            string `json:"url"`
+}
+
+func (NotifyInstallation) Kind() string { return "notify_installation" }
+
+func (NotifyInstallation) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 5}
+}
+
+// NotifyAnnouncement delivers a stored announcement to every user.
+type NotifyAnnouncement struct {
+	AnnouncementID int64 `json:"announcement_id"`
+}
+
+func (NotifyAnnouncement) Kind() string { return "notify_announcement" }
+
+func (NotifyAnnouncement) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 5}
+}
+
+// NotifyUser delivers a notification the user asked for, such as a test.
+type NotifyUser struct {
+	UserID    int64  `json:"user_id"`
+	DedupeKey string `json:"dedupe_key"`
+	Title     string `json:"title"`
+	Body      string `json:"body"`
+	URL       string `json:"url"`
+}
+
+func (NotifyUser) Kind() string { return "notify_user" }
+
+func (NotifyUser) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 3}
+}
+
+// PollReleases turns new GitHub Releases into release notes.
+type PollReleases struct{}
+
+func (PollReleases) Kind() string { return "poll_releases" }
+
+func (PollReleases) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 3}
+}
+
+// WeeklyDigest queues last week's summary for every live installation on Mondays.
+type WeeklyDigest struct{}
+
+func (WeeklyDigest) Kind() string { return "weekly_digest" }
+
+func (WeeklyDigest) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 3}
+}
+
+// PurgeNotifications deletes old notifications and dead push subscriptions.
+type PurgeNotifications struct{}
+
+func (PurgeNotifications) Kind() string { return "purge_notifications" }
+
 // ProcessWebhook points at a stored webhook delivery.
 type ProcessWebhook struct {
 	DeliveryID string `json:"delivery_id"`

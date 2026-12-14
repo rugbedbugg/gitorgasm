@@ -100,6 +100,18 @@ func Load(mode Mode) (*Config, error) {
 	gh, ghErrs := loadGitHub(get, c.Env == "production")
 	errs = append(errs, ghErrs...)
 	c.GitHub = gh
+	vapid, vapidErrs := loadVAPID(get)
+	errs = append(errs, vapidErrs...)
+	c.VAPID = vapid
+	admins, err := parseAdminIDs(get("ADMIN_GITHUB_IDS", ""))
+	if err != nil {
+		errs = append(errs, err)
+	}
+	c.AdminGitHubIDs = admins
+	c.ReleaseRepository = get("RELEASE_REPOSITORY", "upayanmazumder/gitorgasm")
+	if err := validRepository(c.ReleaseRepository); err != nil {
+		errs = append(errs, err)
+	}
 	return c, errors.Join(errs...)
 }
 

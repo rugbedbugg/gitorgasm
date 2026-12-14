@@ -1,13 +1,23 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ChevronsUpDown, Download, LogOut, Palette, RefreshCw } from 'lucide-react';
+import {
+  Bell,
+  ChevronsUpDown,
+  Download,
+  LogOut,
+  MonitorDown,
+  Palette,
+  RefreshCw,
+} from 'lucide-react';
 import { useTheme } from 'next-themes';
 import { toast } from 'sonner';
 
 import { SignInButton, useCurrentPath } from '@/components/auth';
 import { UserAvatar } from '@/components/common';
 import { useOrganizationAuthorization } from '@/components/organizations/authorization';
+import { usePwa } from '@/components/pwa';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,6 +41,7 @@ export function NavUser() {
   const { session, logout, signedOut } = useOrganizationAuthorization();
   const user = session.data;
   const currentPath = useCurrentPath();
+  const { installPrompt, promptInstall } = usePwa();
 
   if (signedOut) {
     return (
@@ -74,6 +85,16 @@ export function NavUser() {
                 </DropdownMenuRadioGroup>
               </DropdownMenuSubContent>
             </DropdownMenuSub>
+            <DropdownMenuItem render={<Link href={routes.settings.notifications} />}>
+              <Bell aria-hidden="true" />
+              Notification settings
+            </DropdownMenuItem>
+            {installPrompt && (
+              <DropdownMenuItem onClick={() => void promptInstall()}>
+                <MonitorDown aria-hidden="true" />
+                Install app
+              </DropdownMenuItem>
+            )}
             <DropdownMenuSeparator />
             <DropdownMenuItem
               // eslint-disable-next-line jsx-a11y/anchor-has-content -- the menu item renders the children

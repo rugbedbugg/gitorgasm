@@ -14,6 +14,9 @@ export const routes = {
         `${base}/contributors/${encodeURIComponent(String(id))}`,
     };
   },
+  settings: {
+    notifications: '/settings/notifications',
+  },
   auth: {
     login: (returnTo?: string) =>
       returnTo
@@ -26,4 +29,6 @@ export const routes = {
 export const apiRoutes = {
   org: (login: string) => `/v1/organizations/${encodeURIComponent(login)}`,
   publicOrg: (login: string) => `/v1/public/organizations/${encodeURIComponent(login)}`,
+  notifications: '/v1/notifications',
+  announcements: '/v1/announcements',
 } as const;

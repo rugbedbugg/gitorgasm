@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/github/models"
+	notifyjobs "github.com/upayanmazumder/gitorgasm/core/internal/jobs/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/queue"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/tenancy"
@@ -75,6 +76,11 @@ func (w *Worker) apply(ctx context.Context, event string, p *webhookPayload, rec
 				if err := tenancy.SuspendInstallation(ctx, tx, p.Installation.ID, at); err != nil {
 					return err
 				}
+			}
+			if err := notifyjobs.Enqueue(ctx, tx, client, p.Installation.ID, func(login string) (queue.NotifyInstallation, bool) {
+				return notifyjobs.AccessChanged(p.Installation.ID, login, p.Action, receivedAt)
+			}); err != nil {
+				return err
 			}
 			return enqueueSync(p.Installation.ID)
 		case "installation_repositories", "repository":

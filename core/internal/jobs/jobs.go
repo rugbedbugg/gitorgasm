@@ -15,6 +15,7 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/incremental"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/ingest"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/maintenance"
+	notifyjobs "github.com/upayanmazumder/gitorgasm/core/internal/jobs/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/people"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/publicreport"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/queue"
@@ -22,9 +23,11 @@ import (
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/sync"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/webhook"
 	"github.com/upayanmazumder/gitorgasm/core/internal/obs"
+	"github.com/upayanmazumder/gitorgasm/core/internal/push"
 	"github.com/upayanmazumder/gitorgasm/core/internal/scorer"
 	"github.com/upayanmazumder/gitorgasm/core/internal/secure"
 	storemaintenance "github.com/upayanmazumder/gitorgasm/core/internal/store/maintenance"
+	storenotifications "github.com/upayanmazumder/gitorgasm/core/internal/store/notifications"
 	storewebhooks "github.com/upayanmazumder/gitorgasm/core/internal/store/webhooks"
 )
 
@@ -40,6 +43,12 @@ type WorkerOptions struct {
 	Maintenance      *storemaintenance.System
 	// PublicToken is the read-only public GitHub token; empty makes public report jobs fail as disabled.
 	PublicToken string
+	// Notifications runs inbox fan-out on the system pool.
+	Notifications *storenotifications.System
+	// Push sends Web Push; nil when VAPID is not configured, and the inbox still fills.
+	Push *push.Sender
+	// ReleaseRepository is the owner/repo whose GitHub Releases become release notes.
+	ReleaseRepository string
 	// SoftStopTimeout lets running jobs finish before their contexts are cancelled.
 	SoftStopTimeout time.Duration
 }
@@ -61,6 +70,13 @@ func NewWorkerClient(pool *pgxpool.Pool, gh *github.Client, opts WorkerOptions) 
 	river.AddWorker(workers, &maintenance.PurgeSessionsWorker{Maintenance: opts.Maintenance, Now: time.Now, Log: opts.Logger})
 	river.AddWorker(workers, &maintenance.PurgeWebhookDeliveriesWorker{Maintenance: opts.Maintenance, Now: time.Now, Log: opts.Logger})
 	river.AddWorker(workers, &maintenance.PurgePublicReportsWorker{Maintenance: opts.Maintenance, Now: time.Now, Log: opts.Logger})
+	delivery := notifyjobs.Delivery{Notifications: opts.Notifications, Push: opts.Push, Log: opts.Logger}
+	river.AddWorker(workers, &notifyjobs.InstallationWorker{Delivery: delivery})
+	river.AddWorker(workers, &notifyjobs.AnnouncementWorker{Delivery: delivery})
+	river.AddWorker(workers, &notifyjobs.UserWorker{Delivery: delivery})
+	river.AddWorker(workers, &notifyjobs.ReleasesWorker{Delivery: delivery, GitHub: gh, Token: opts.PublicToken, Repository: opts.ReleaseRepository})
+	river.AddWorker(workers, &notifyjobs.DigestWorker{Notifications: opts.Notifications, Maintenance: opts.Maintenance, Now: time.Now, Log: opts.Logger})
+	river.AddWorker(workers, &notifyjobs.PurgeWorker{Notifications: opts.Notifications, Now: time.Now, Log: opts.Logger})
 	var riverLog *slog.Logger
 	if opts.Logger != nil {
 		riverLog = slog.New(obs.QuietRiverHandler(opts.Logger.Handler()))
@@ -90,6 +106,15 @@ func NewWorkerClient(pool *pgxpool.Pool, gh *github.Client, opts WorkerOptions) 
 				&river.PeriodicJobOpts{RunOnStart: true}),
 			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
 				func() (river.JobArgs, *river.InsertOpts) { return queue.PurgePublicReports{}, nil },
+				&river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(6*time.Hour),
+				func() (river.JobArgs, *river.InsertOpts) { return queue.PollReleases{}, nil },
+				&river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
+				func() (river.JobArgs, *river.InsertOpts) { return queue.WeeklyDigest{}, nil },
+				&river.PeriodicJobOpts{RunOnStart: true}),
+			river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
+				func() (river.JobArgs, *river.InsertOpts) { return queue.PurgeNotifications{}, nil },
 				&river.PeriodicJobOpts{RunOnStart: true}),
 		},
 	})

@@ -223,3 +223,20 @@ sql:
           - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
           - { db_type: jsonb, go_type: encoding/json.RawMessage }
           - { db_type: jsonb, nullable: true, go_type: encoding/json.RawMessage }
+  - engine: postgresql
+    schema: internal/db/migrations
+    queries: internal/store/notifications/queries
+    gen:
+      go:
+        package: notificationsdb
+        out: internal/store/notifications/notificationsdb
+        sql_package: pgx/v5
+        emit_json_tags: false
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
+        emit_methods_with_db_argument: true
+        overrides:
+          - { db_type: timestamptz, go_type: time.Time }
+          - { db_type: timestamptz, nullable: true, go_type: { import: time, type: Time, pointer: true } }
+          - { db_type: jsonb, go_type: encoding/json.RawMessage }
+          - { db_type: jsonb, nullable: true, go_type: encoding/json.RawMessage }

@@ -23,6 +23,8 @@ const eslintConfig = defineConfig([
     'build/**',
     'next-env.d.ts',
     'src/components/react-bits/**',
+    // The service worker is plain browser JavaScript with worker globals; Prettier still formats it.
+    'public/**',
   ]),
   {
     files: ['**/*.ts', '**/*.tsx'],

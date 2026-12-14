@@ -9,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/internal/execution"
+	notifyjobs "github.com/upayanmazumder/gitorgasm/core/internal/jobs/notifications"
 	"github.com/upayanmazumder/gitorgasm/core/internal/jobs/queue"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store"
 	"github.com/upayanmazumder/gitorgasm/core/internal/store/contributions"
@@ -24,6 +25,7 @@ func (w *Worker) enqueueFollowups(ctx context.Context, conn *pgxpool.Conn, id in
 		}
 		delta.ScoreAffected = delta.ScoreAffected || tombstoneDelta.ScoreAffected
 		delta.PublicExposed = delta.PublicExposed || tombstoneDelta.PublicExposed
+		delta.Removed += tombstoneDelta.Removed
 		metaUpdate, changed, err := tenancy.InvalidateMetadataSnapshots(ctx, tx, id, delta)
 		if err != nil {
 			return err
@@ -35,6 +37,15 @@ func (w *Worker) enqueueFollowups(ctx context.Context, conn *pgxpool.Conn, id in
 		}
 		if err := tenancy.SyncFinished(ctx, tx, id, seen, ""); err != nil {
 			return err
+		}
+		// A pass where every repository is new is the first sync of the installation: nothing changed
+		// from the members' point of view.
+		if (delta.Added > 0 || delta.Removed > 0) && (delta.Added != int64(seen) || delta.Removed > 0) {
+			if err := notifyjobs.Enqueue(ctx, tx, client, id, func(login string) (queue.NotifyInstallation, bool) {
+				return notifyjobs.RepositoriesChanged(id, login, delta.Added, delta.Removed, started), true
+			}); err != nil {
+				return err
+			}
 		}
 		full := queue.IngestContributions{InstallationID: id}
 		queued, err := contributions.LockQueuedIngestionJob(ctx, tx, id, full.Kind(), queue.GitHub)

@@ -70,6 +70,12 @@ SELECT a.login FROM installations i
 JOIN accounts a ON a.github_id = i.account_id
 WHERE i.github_id = sqlc.arg(installation_id)::bigint AND i.deleted_at IS NULL AND i.suspended_at IS NULL;
 
+-- name: GetWorkerAccountLogin :one
+-- Unlike GetWorkerInstallationLogin, a suspended or deleted installation keeps its login here.
+SELECT a.login FROM installations i
+JOIN accounts a ON a.github_id = i.account_id
+WHERE i.github_id = sqlc.arg(installation_id)::bigint;
+
 -- name: GetPublicInstallation :one
 SELECT i.github_id, a.login FROM accounts a JOIN installations i ON i.account_id = a.github_id
 WHERE lower(a.login) = lower(sqlc.arg(login)::text) AND a.type = 'Organization'

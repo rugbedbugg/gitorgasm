@@ -1,0 +1,133 @@
+parameters:
+  NotificationID:
+    name: id
+    in: path
+    required: true
+    schema: { type: integer, format: int64, minimum: 1 }
+schemas:
+  NotificationCategory:
+    type: string
+    enum: [product_update, release_note, org_sync_failed, org_scores_ready, org_access_changed,
+      org_repositories_changed, org_weekly_digest]
+    description: |
+      `product_update` and `release_note` reach every user. The `org_*` categories reach the members
+      of one organization and may take a per-organization override.
+  Notification:
+    type: object
+    additionalProperties: false
+    required: [id, category, organization, title, body, url, created_at, read_at]
+    properties:
+      id: { type: integer, format: int64 }
+      category: { $ref: '#/schemas/NotificationCategory' }
+      organization:
+        type: string
+        nullable: true
+        description: Organization login, or null for a global category or an organization the caller can no longer access.
+      title: { type: string }
+      body: { type: string }
+      url: { type: string, description: 'An in-app path, or an absolute https URL for a release.' }
+      created_at: { type: string, format: date-time }
+      read_at: { type: string, format: date-time, nullable: true }
+  NotificationPage:
+    type: object
+    additionalProperties: false
+    required: [data, page, unread_count]
+    properties:
+      data:
+        type: array
+        items: { $ref: '#/schemas/Notification' }
+      page: { $ref: './common.yaml#/schemas/PageInfo' }
+      unread_count: { type: integer, format: int64, minimum: 0 }
+  CategoryPreference:
+    type: object
+    additionalProperties: false
+    required: [category, push, inbox]
+    properties:
+      category: { $ref: '#/schemas/NotificationCategory' }
+      push: { type: boolean }
+      inbox: { type: boolean }
+  OrganizationPreference:
+    type: object
+    additionalProperties: false
+    required: [login, installation_id, overrides]
+    properties:
+      login: { type: string }
+      installation_id: { type: integer, format: int64 }
+      overrides:
+        type: array
+        description: Only `org_*` categories. A category absent here follows the account default.
+        items: { $ref: '#/schemas/CategoryPreference' }
+  NotificationPreferences:
+    type: object
+    additionalProperties: false
+    required: [push_supported, defaults, organizations]
+    properties:
+      push_supported: { type: boolean, description: False when the server has no Web Push keys. }
+      defaults:
+        type: array
+        description: Every category, in inbox order. A category the caller never set is push and inbox on.
+        items: { $ref: '#/schemas/CategoryPreference' }
+      organizations:
+        type: array
+        description: Organizations that hold at least one override.
+        items: { $ref: '#/schemas/OrganizationPreference' }
+  OrganizationPreferenceInput:
+    type: object
+    additionalProperties: false
+    required: [login, overrides]
+    properties:
+      login: { type: string, maxLength: 39 }
+      overrides:
+        type: array
+        maxItems: 5
+        items: { $ref: '#/schemas/CategoryPreference' }
+  NotificationPreferencesInput:
+    type: object
+    additionalProperties: false
+    required: [defaults, organizations]
+    description: The whole preference set. Rows absent from the payload are removed.
+    properties:
+      defaults:
+        type: array
+        maxItems: 7
+        items: { $ref: '#/schemas/CategoryPreference' }
+      organizations:
+        type: array
+        maxItems: 200
+        items: { $ref: '#/schemas/OrganizationPreferenceInput' }
+  PushKey:
+    type: object
+    additionalProperties: false
+    required: [public_key]
+    properties:
+      public_key: { type: string, description: Unpadded base64url VAPID public key (65-byte P-256 point). }
+  PushSubscriptionKeys:
+    type: object
+    additionalProperties: false
+    required: [p256dh, auth]
+    properties:
+      p256dh: { type: string, maxLength: 255 }
+      auth: { type: string, maxLength: 255 }
+  PushSubscriptionInput:
+    type: object
+    additionalProperties: false
+    required: [endpoint, keys]
+    properties:
+      endpoint: { type: string, maxLength: 1024, description: The push service https URL. }
+      keys: { $ref: '#/schemas/PushSubscriptionKeys' }
+      user_agent: { type: string, nullable: true }
+  PushUnsubscribeInput:
+    type: object
+    additionalProperties: false
+    required: [endpoint]
+    properties:
+      endpoint: { type: string, maxLength: 1024 }
+  AnnouncementInput:
+    type: object
+    additionalProperties: false
+    required: [key, title, body, url]
+    properties:
+      key: { type: string, minLength: 1, maxLength: 100, description: Idempotency key. A repeated key queues nothing. }
+      title: { type: string, minLength: 1, maxLength: 120 }
+      body: { type: string, minLength: 1, maxLength: 400 }
+      url: { type: string, maxLength: 2048, description: An in-app path or an absolute https URL. }

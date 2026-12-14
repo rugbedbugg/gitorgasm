@@ -7,3 +7,4 @@ export {
   MARK_RING,
   MARK_TAIL,
 } from './mark-paths';
+export { FUR, INK, MarkTile, markDataUri } from './mark-image';

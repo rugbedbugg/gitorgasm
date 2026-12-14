@@ -1,10 +1,11 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { NuqsAdapter } from 'nuqs/adapters/next/app';
 
 import './globals.css';
 
 import { SignInProvider } from '@/components/auth';
 import { QueryProvider, ThemeProvider } from '@/components/providers';
+import { ServiceWorkerProvider } from '@/components/pwa';
 import { Toaster } from '@/components/ui';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib';
@@ -13,6 +14,14 @@ import { fontVariables } from '@/styles';
 export const metadata: Metadata = {
   title: { default: 'Gitorgasm', template: '%s · Gitorgasm' },
   description: 'See who moves your GitHub organization forward.',
+  appleWebApp: { capable: true, title: 'Gitorgasm', statusBarStyle: 'default' },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f4b02a' },
+    { media: '(prefers-color-scheme: dark)', color: '#14202e' },
+  ],
 };
 
 export default function RootLayout({
@@ -31,11 +40,13 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <QueryProvider>
-            <NuqsAdapter>
-              <SignInProvider>
-                <TooltipProvider delay={300}>{children}</TooltipProvider>
-              </SignInProvider>
-            </NuqsAdapter>
+            <ServiceWorkerProvider>
+              <NuqsAdapter>
+                <SignInProvider>
+                  <TooltipProvider delay={300}>{children}</TooltipProvider>
+                </SignInProvider>
+              </NuqsAdapter>
+            </ServiceWorkerProvider>
           </QueryProvider>
           <Toaster />
         </ThemeProvider>

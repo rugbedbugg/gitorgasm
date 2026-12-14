@@ -1661,6 +1661,422 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the caller's notifications, newest first. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description One-based page number. Invalid values return 400 invalid_page. */
+                    page?: components["parameters"]["Page"];
+                    /** @description Rows per page. Other values return 400 invalid_page. */
+                    per_page?: components["parameters"]["PerPage"];
+                    /** @description When true, only unread notifications. Other values than true and false return 400 invalid_query. */
+                    unread?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description One page of notifications and the unread total */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPage"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark one notification read. Marking a read notification again changes nothing. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: components["parameters"]["NotificationID"];
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark every notification of the caller read. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Marked read */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                401: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the caller's notification preferences with built-in defaults filled in. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferences"];
+                    };
+                };
+                401: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        /**
+         * Replace the caller's notification preferences.
+         * @description The payload is the whole preference set. A category outside the enum, or a non-`org_*` category
+         *     inside an organization override, returns 400 `invalid_category`. An organization the caller
+         *     cannot access returns 404 `organization_not_found`.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesInput"];
+                };
+            };
+            responses: {
+                /** @description Saved preferences */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferences"];
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                413: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/push-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the VAPID public key a browser needs to subscribe to Web Push. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Application server key */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PushKey"];
+                    };
+                };
+                401: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save this browser's push subscription for the caller.
+         * @description Saving an endpoint again moves it to the caller and resets its failure count. A malformed
+         *     endpoint or key returns 400 `invalid_subscription`. 503 `push_not_configured` when the server
+         *     has no Web Push keys.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PushSubscriptionInput"];
+                };
+            };
+            responses: {
+                /** @description Saved */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                413: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/subscriptions/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove one of the caller's push subscriptions. An unknown endpoint changes nothing. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PushUnsubscribeInput"];
+                };
+            };
+            responses: {
+                /** @description Removed */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue a test notification to the caller's inbox and push subscriptions.
+         * @description At most 3 per hour per user; over the limit returns 429 `too_many_test_notifications` with `Retry-After`.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Queued */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            queued: boolean;
+                        };
+                    };
+                };
+                401: components["responses"]["Error"];
+                429: components["responses"]["Error"];
+                503: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publish a product announcement to every user. Operators only; everyone else gets 404. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnnouncementInput"];
+                };
+            };
+            responses: {
+                /** @description Stored and queued for delivery. A repeated key returns the stored id with duplicate true. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: int64 */
+                            id: number;
+                            duplicate: boolean;
+                        };
+                    };
+                };
+                400: components["responses"]["Error"];
+                401: components["responses"]["Error"];
+                404: components["responses"]["Error"];
+                413: components["responses"]["Error"];
+                default: components["responses"]["Error"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2401,6 +2817,87 @@ export interface components {
             }[];
             state: components["schemas"]["AnalyticsState"];
         };
+        /**
+         * @description `product_update` and `release_note` reach every user. The `org_*` categories reach the members
+         *     of one organization and may take a per-organization override.
+         * @enum {string}
+         */
+        NotificationCategory: "product_update" | "release_note" | "org_sync_failed" | "org_scores_ready" | "org_access_changed" | "org_repositories_changed" | "org_weekly_digest";
+        Notification: {
+            /** Format: int64 */
+            id: number;
+            category: components["schemas"]["NotificationCategory"];
+            /** @description Organization login, or null for a global category or an organization the caller can no longer access. */
+            organization: string | null;
+            title: string;
+            body: string;
+            /** @description An in-app path, or an absolute https URL for a release. */
+            url: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            read_at: string | null;
+        };
+        NotificationPage: {
+            data: components["schemas"]["Notification"][];
+            page: components["schemas"]["PageInfo"];
+            /** Format: int64 */
+            unread_count: number;
+        };
+        CategoryPreference: {
+            category: components["schemas"]["NotificationCategory"];
+            push: boolean;
+            inbox: boolean;
+        };
+        OrganizationPreference: {
+            login: string;
+            /** Format: int64 */
+            installation_id: number;
+            /** @description Only `org_*` categories. A category absent here follows the account default. */
+            overrides: components["schemas"]["CategoryPreference"][];
+        };
+        NotificationPreferences: {
+            /** @description False when the server has no Web Push keys. */
+            push_supported: boolean;
+            /** @description Every category, in inbox order. A category the caller never set is push and inbox on. */
+            defaults: components["schemas"]["CategoryPreference"][];
+            /** @description Organizations that hold at least one override. */
+            organizations: components["schemas"]["OrganizationPreference"][];
+        };
+        OrganizationPreferenceInput: {
+            login: string;
+            overrides: components["schemas"]["CategoryPreference"][];
+        };
+        /** @description The whole preference set. Rows absent from the payload are removed. */
+        NotificationPreferencesInput: {
+            defaults: components["schemas"]["CategoryPreference"][];
+            organizations: components["schemas"]["OrganizationPreferenceInput"][];
+        };
+        PushKey: {
+            /** @description Unpadded base64url VAPID public key (65-byte P-256 point). */
+            public_key: string;
+        };
+        PushSubscriptionKeys: {
+            p256dh: string;
+            auth: string;
+        };
+        PushSubscriptionInput: {
+            /** @description The push service https URL. */
+            endpoint: string;
+            keys: components["schemas"]["PushSubscriptionKeys"];
+            user_agent?: string | null;
+        };
+        PushUnsubscribeInput: {
+            endpoint: string;
+        };
+        AnnouncementInput: {
+            /** @description Idempotency key. A repeated key queues nothing. */
+            key: string;
+            title: string;
+            body: string;
+            /** @description An in-app path or an absolute https URL. */
+            url: string;
+        };
     };
     responses: {
         /** @description Error */
@@ -2437,6 +2934,7 @@ export interface components {
         AdministrationIdempotencyKey: string;
         /** @description Must equal the configured frontend origin. */
         FrontendOrigin: string;
+        NotificationID: number;
     };
     requestBodies: never;
     headers: never;

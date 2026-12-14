@@ -1,5 +1,6 @@
 'use client';
 
+import { NotificationBell } from '@/components/notifications';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
@@ -21,6 +22,7 @@ export function TopBar() {
       <Crumbs login={login} />
       {mode === 'public' && <Badge variant="outline">Public data</Badge>}
       <div className="ml-auto flex items-center gap-2">
+        <NotificationBell />
         {login && mode === 'private' && <SyncIndicator login={login} />}
         <ThemeToggle />
       </div>

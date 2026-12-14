@@ -16,7 +16,7 @@ var version = "dev"
 
 func main() {
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: gitorgasm <api|worker|migrate|rotate-key>")
+		fmt.Fprintln(os.Stderr, "usage: gitorgasm <api|worker|migrate|rotate-key|vapid-keys>")
 		os.Exit(2)
 	}
 	role := os.Args[1]
@@ -36,6 +36,8 @@ func main() {
 		err = runMigrate(ctx, log)
 	case "rotate-key":
 		err = runRotateKey(ctx, log, os.Args[2:])
+	case "vapid-keys":
+		err = runVAPIDKeys(os.Stdout)
 	default:
 		err = fmt.Errorf("unknown role %q", role)
 	}
