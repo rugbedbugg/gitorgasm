@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["src/components/ui/**", "src/api/generated/**"],
+  "ignore": ["src/components/ui/**", "src/api/generated/**", "public/sw.js"],
   "ignoreExportsUsedInFile": true
 }

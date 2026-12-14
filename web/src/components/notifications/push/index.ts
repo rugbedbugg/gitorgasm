@@ -1,4 +1,4 @@
-export { pushPermission, pushSupported } from './support';
+export { pushPermission } from './support';
 export type { PushPermission } from './support';
 export {
   currentEndpoint,

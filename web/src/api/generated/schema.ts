@@ -1905,9 +1905,10 @@ export interface paths {
         put?: never;
         /**
          * Save this browser's push subscription for the caller.
-         * @description Saving an endpoint again moves it to the caller and resets its failure count. A malformed
-         *     endpoint or key returns 400 `invalid_subscription`. 503 `push_not_configured` when the server
-         *     has no Web Push keys.
+         * @description Saving an endpoint again moves it to the caller and resets its failure count. The endpoint must
+         *     be an https URL on a browser push service (Google FCM, Mozilla, Windows, Apple). Any other
+         *     endpoint, or a malformed key, returns 400 `invalid_subscription`. 503 `push_not_configured`
+         *     when the server has no Web Push keys.
          */
         post: {
             parameters: {

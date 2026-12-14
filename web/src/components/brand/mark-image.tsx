@@ -7,8 +7,8 @@ import {
   MARK_TAIL,
 } from './mark-paths';
 
-export const FUR = '#F4B02A';
-export const INK = '#14202E';
+const FUR = '#F4B02A';
+const INK = '#14202E';
 
 const glyph = [
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">',
@@ -23,7 +23,7 @@ const glyph = [
 ].join('');
 
 // The cat glyph as an SVG data URI, for ImageResponse icons that cannot render React SVG trees.
-export function markDataUri(): string {
+function markDataUri(): string {
   return `data:image/svg+xml;base64,${Buffer.from(glyph).toString('base64')}`;
 }
 

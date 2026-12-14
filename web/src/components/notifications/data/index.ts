@@ -1,4 +1,3 @@
-export { notificationKeys, preferenceKeys } from './keys';
 export {
   useMarkAllRead,
   useMarkRead,
